@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import {
+  ArrowDownRight,
   ArrowUpRight,
   Check,
   ChevronDown,
@@ -16,74 +17,61 @@ import {
 import LegalSection from "@/components/LegalSection";
 
 const SOURCE_REPOSITORY_URL = "https://github.com/egoland96-source/knots-connect-desktop";
+const RELEASE_URL = `${SOURCE_REPOSITORY_URL}/releases/tag/v1.3.2`;
+const WINDOWS_INSTALLER_URL = `${SOURCE_REPOSITORY_URL}/releases/download/v1.3.2/Knots-Connect-Setup-1.3.2.exe`;
 const DPI_SOURCE_URL = `${SOURCE_REPOSITORY_URL}/blob/main/src/privacy/dpi/DPIDomains.ts`;
 const TRACKER_SOURCE_URL = `${SOURCE_REPOSITORY_URL}/blob/main/src/privacy/categories/TrackerBlocker.ts`;
 const MODES_SOURCE_URL = `${SOURCE_REPOSITORY_URL}/blob/main/src/pages/Dashboard/components/ModeSwitcher.tsx`;
 const PRIVACY_SOURCE_URL = `${SOURCE_REPOSITORY_URL}/tree/main/src/privacy`;
-type ReleaseInfo = { version: string; size: string; url: string; pageUrl: string; sha256: string };
-const FALLBACK_RELEASE: ReleaseInfo = {
-  version: "v1.3.5",
-  size: "78 MB",
-  url: `${SOURCE_REPOSITORY_URL}/releases/download/v1.3.5/Knots-Connect-Setup-1.3.5.exe`,
-  pageUrl: `${SOURCE_REPOSITORY_URL}/releases/tag/v1.3.5`,
-  sha256: "7a704ff82dfd516097d4206d9440289dff6eed85ed3da5a9190bf50969aded9c",
-};
+const APP_VERSION = "1.3.2";
+const INSTALLER_SIZE = "112 MB";
+const INSTALLER_SHA256 = "adb80493e05752e5b270ef05d48985ad42faea12142917a86b4c2131645444df";
 
 const features = [
   {
     number: "01",
     icon: Route,
-    title: "Packet interception",
-    description: "WinDivert-level packet handling for inspecting, redirecting and shaping traffic on Windows.",
-    accent: "cyan",
+    title: "Keep a route open",
+    label: "DPI BYPASS",
+    description: "Connection options designed to help keep access available on networks that inspect or restrict traffic.",
     href: DPI_SOURCE_URL,
   },
   {
     number: "02",
     icon: ShieldCheck,
-    title: "DPI-aware routing",
-    description: "Local routing rules adapt transport decisions for networks that inspect or restrict traffic.",
-    accent: "violet",
+    title: "Choose what to filter",
+    label: "TRACKER FILTERING",
+    description: "Optional filters help block third-party tracker requests, with controls inside the desktop client.",
     href: TRACKER_SOURCE_URL,
   },
   {
     number: "03",
     icon: SlidersHorizontal,
-    title: "Local identity",
-    description: "Cryptographic identity and privacy controls remain on the client. No central activity log.",
-    accent: "green",
+    title: "Set your own mode",
+    label: "CONNECTION MODES",
+    description: "Choose a mode such as Smart Hybrid or Privacy (VPN) to fit the connection you need.",
     href: MODES_SOURCE_URL,
   },
 ];
 
-const locations = [
-  { code: "NL", city: "Amsterdam", country: "Netherlands" },
-  { code: "DE", city: "Frankfurt", country: "Germany" },
-  { code: "FI", city: "Helsinki", country: "Finland" },
-];
-
-function DownloadLink({ release }: { release: ReleaseInfo }) {
+function DownloadLink({ secondary = false }: { secondary?: boolean }) {
   return (
     <a
-      className="button button--primary"
-      href={release.url}
-      aria-label={`Download Knots Connect ${release.version} Windows 64-bit installer, ${release.size}`}
+      className={secondary ? "button button--outline" : "button button--primary"}
+      href={WINDOWS_INSTALLER_URL}
+      aria-label={`Download Knot.s ${APP_VERSION} Windows 64-bit installer, ${INSTALLER_SIZE}`}
     >
       <Download size={16} aria-hidden="true" />
       <span>Download for Windows</span>
-      <small>{release.version} · x64</small>
+      <small>v{APP_VERSION} · x64</small>
     </a>
   );
 }
 
 function Logo({ compact = false }: { compact?: boolean }) {
   return (
-    <a className={compact ? "brand brand--compact" : "brand"} href="#top" aria-label="Knots Connect home">
-      <span className="brand__mark" aria-hidden="true"><img src="/assets/knots-logo-mark.png" alt="" /></span>
-      <span className="brand__copy">
-        <strong>KNOTS <span>CONNECT</span></strong>
-        {!compact && <small>PRIVATE NETWORK CLIENT</small>}
-      </span>
+    <a className={compact ? "brand brand--compact" : "brand"} href="#top" aria-label="Knot.s home">
+      <span className="brand__wordmark">Knot<span>.</span>s</span>
     </a>
   );
 }
@@ -102,9 +90,9 @@ function StatusCard() {
     const y = (event.clientY - bounds.top) / bounds.height - 0.5;
     if (screenshotFrameRef.current) cancelAnimationFrame(screenshotFrameRef.current);
     screenshotFrameRef.current = requestAnimationFrame(() => {
-      screenshot.style.setProperty("--tilt-x", `${(-y * 5.2).toFixed(2)}deg`);
-      screenshot.style.setProperty("--tilt-y", `${(x * 6.4).toFixed(2)}deg`);
-      screenshot.style.setProperty("--lift-y", "-2px");
+      screenshot.style.setProperty("--tilt-x", `${(-y * 4.8).toFixed(2)}deg`);
+      screenshot.style.setProperty("--tilt-y", `${(x * 5.6).toFixed(2)}deg`);
+      screenshot.style.setProperty("--lift-y", "-3px");
       screenshot.classList.add("actual-screen--tracking");
     });
   };
@@ -125,37 +113,50 @@ function StatusCard() {
   }, []);
 
   return (
-    <div className="status-visual status-visual--actual">
-      <div className="status-visual__halo status-visual__halo--one" aria-hidden="true" />
-      <div className="status-visual__halo status-visual__halo--two" aria-hidden="true" />
-      <figure className="actual-screen" ref={screenshotRef} onPointerMove={handleScreenshotPointerMove} onPointerLeave={resetScreenshotPointer}>
-        <button className="actual-screen__button" type="button" onClick={() => dialogRef.current?.showModal()} aria-label="Open the Knots Connect screenshot at full size">
+    <div className="product-scene">
+      <div className="product-scene__stamp" aria-hidden="true"><span>01</span><span>THE DESKTOP CLIENT</span></div>
+      <div className="product-scene__halo" aria-hidden="true" />
+      <figure
+        className="actual-screen"
+        ref={screenshotRef}
+        onPointerMove={handleScreenshotPointerMove}
+        onPointerLeave={resetScreenshotPointer}
+      >
+        <button
+          className="actual-screen__button"
+          type="button"
+          onClick={() => dialogRef.current?.showModal()}
+          aria-label="Open the Knot.s client screenshot at full size"
+        >
           <img
             className="actual-screen__image"
             src="/assets/knots-desktop-ui-public-v2.png"
-            alt="The Knots Connect desktop Overview screen in a disconnected state, showing the Amsterdam location, a Europe map, connection settings and a Connect button."
+            alt="The desktop client Overview screen in a disconnected state, showing an Amsterdam location, map, connection settings and a Connect button."
             width={1700}
             height={911}
             loading="eager"
             decoding="async"
           />
-          <span className="actual-screen__expand"><Maximize2 size={13} aria-hidden="true" /> Click to enlarge</span>
+          <span className="actual-screen__expand"><Maximize2 size={13} aria-hidden="true" /> Enlarge interface</span>
         </button>
         <figcaption className="actual-screen__caption">
-          <span className="actual-screen__label"><i aria-hidden="true" /> REAL APP SCREENSHOT</span>
-          <span className="actual-screen__caption-meta">
-            <span className="actual-screen__state">Disconnected · Amsterdam</span>
-            <span className="actual-screen__open-hint"><Maximize2 size={11} aria-hidden="true" /> Enlarge</span>
-          </span>
+          <span><i aria-hidden="true" /> REAL APP SCREENSHOT</span>
+          <span>Disconnected <b>·</b> Amsterdam</span>
         </figcaption>
       </figure>
-      <dialog className="actual-screen-dialog" ref={dialogRef} aria-labelledby="actual-screen-dialog-title" onClick={(event) => { if (event.target === event.currentTarget) dialogRef.current?.close(); }}>
+      <p className="product-scene__caption">A clear view of your connection, before you connect.</p>
+      <dialog
+        className="actual-screen-dialog"
+        ref={dialogRef}
+        aria-labelledby="actual-screen-dialog-title"
+        onClick={(event) => { if (event.target === event.currentTarget) dialogRef.current?.close(); }}
+      >
         <div className="actual-screen-dialog__panel">
           <div className="actual-screen-dialog__header">
-            <div><strong id="actual-screen-dialog-title">Knots Connect · Desktop interface</strong><span>Disconnected · Amsterdam</span></div>
+            <div><strong id="actual-screen-dialog-title">Knot.s · Desktop interface</strong><span>Disconnected · Amsterdam</span></div>
             <button className="actual-screen-dialog__close" type="button" onClick={() => dialogRef.current?.close()} aria-label="Close full-size screenshot"><X size={17} aria-hidden="true" /></button>
           </div>
-          <img className="actual-screen-dialog__image" src="/assets/knots-desktop-ui-public-v2.png" alt="Full-size Knots Connect desktop Overview screenshot in the disconnected state." width={1700} height={911} />
+          <img className="actual-screen-dialog__image" src="/assets/knots-desktop-ui-public-v2.png" alt="Full-size desktop client Overview screenshot in the disconnected state." width={1700} height={911} />
           <p className="actual-screen-dialog__note">Actual app screenshot · Captured in disconnected state</p>
         </div>
       </dialog>
@@ -166,30 +167,9 @@ function StatusCard() {
 export default function Home() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [focusedFeature, setFocusedFeature] = useState<string | null>(null);
-  const [release, setRelease] = useState<ReleaseInfo>(FALLBACK_RELEASE);
-  const spotlightRef = useRef<HTMLDivElement>(null);
-  const spotlightFrameRef = useRef<number | null>(null);
-  const featureFocusTimerRef = useRef<number | null>(null);
+
   useEffect(() => {
-    fetch("https://api.github.com/repos/egoland96-source/knots-connect-desktop/releases/latest")
-      .then((response) => response.json())
-      .then((data) => {
-        const installer = data.assets?.find((asset: { name?: string }) => asset.name?.endsWith(".exe"));
-        if (!installer || !data.tag_name) return;
-        const digest = typeof installer.digest === "string" ? installer.digest.replace(/^sha256:/, "") : "";
-        setRelease({
-          version: data.tag_name,
-          size: `${Math.round(installer.size / 1024 / 1024)} MB`,
-          url: installer.browser_download_url,
-          pageUrl: data.html_url || `${SOURCE_REPOSITORY_URL}/releases/latest`,
-          sha256: digest || FALLBACK_RELEASE.sha256,
-        });
-      })
-      .catch(() => {});
-  }, []);
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24);
+    const onScroll = () => setScrolled(window.scrollY > 16);
     window.addEventListener("scroll", onScroll, { passive: true });
     onScroll();
     return () => window.removeEventListener("scroll", onScroll);
@@ -203,144 +183,155 @@ export default function Home() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const handlePagePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (event.pointerType === "touch" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const spotlight = spotlightRef.current;
-    if (!spotlight) return;
-    if (spotlightFrameRef.current) cancelAnimationFrame(spotlightFrameRef.current);
-    spotlightFrameRef.current = requestAnimationFrame(() => {
-      spotlight.style.setProperty("--cursor-x", `${event.clientX}px`);
-      spotlight.style.setProperty("--cursor-y", `${event.clientY}px`);
-      spotlight.classList.add("cursor-spotlight--active");
-    });
-  };
-
   useEffect(() => {
-    const revealItems = document.querySelectorAll<HTMLElement>("[data-reveal], [data-reveal-item]");
-    if (!("IntersectionObserver" in window)) {
+    const revealItems = document.querySelectorAll<HTMLElement>("[data-reveal]");
+    if (!("IntersectionObserver" in window) || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       revealItems.forEach((item) => item.classList.add("is-visible"));
       return;
     }
-    document.documentElement.classList.add("reveal-observer-active");
-    const revealTimers: number[] = [];
     const observer = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
         if (entry.isIntersecting) {
           entry.target.classList.add("is-visible");
-          if (entry.target.hasAttribute("data-reveal")) {
-            entry.target.querySelectorAll<HTMLElement>("[data-reveal-item]").forEach((child, index) => {
-              const timer = window.setTimeout(() => child.classList.add("is-visible"), index * 65);
-              revealTimers.push(timer);
-            });
-          }
           observer.unobserve(entry.target);
         }
       });
-    }, { threshold: 0.05, rootMargin: "0px 0px 18% 0px" });
+    }, { threshold: 0.1, rootMargin: "0px 0px -4% 0px" });
     revealItems.forEach((item) => observer.observe(item));
-    return () => {
-      observer.disconnect();
-      revealTimers.forEach((timer) => window.clearTimeout(timer));
-      document.documentElement.classList.remove("reveal-observer-active");
-    };
+    return () => observer.disconnect();
   }, []);
 
-  useEffect(() => () => {
-    if (spotlightFrameRef.current) cancelAnimationFrame(spotlightFrameRef.current);
-    if (featureFocusTimerRef.current) window.clearTimeout(featureFocusTimerRef.current);
-  }, []);
-
-  const handleFeatureEnter = (number: string) => {
-    if (featureFocusTimerRef.current) window.clearTimeout(featureFocusTimerRef.current);
-    featureFocusTimerRef.current = window.setTimeout(() => setFocusedFeature(number), 1100);
-  };
-  const handleFeatureLeave = () => {
-    if (featureFocusTimerRef.current) window.clearTimeout(featureFocusTimerRef.current);
-    featureFocusTimerRef.current = null;
-    setFocusedFeature(null);
-  };
+  const closeMenu = () => setMenuOpen(false);
 
   return (
-    <div className="site-shell" id="top" ref={spotlightRef} onPointerMove={handlePagePointerMove}>
+    <div className="site-shell" id="top">
       <a className="skip-link" href="#main">Skip to content</a>
-      <div className="ambient ambient--cyan" aria-hidden="true" />
-      <div className="ambient ambient--violet" aria-hidden="true" />
-      <div className="ambient ambient--indigo" aria-hidden="true" />
-      <div className="dot-grid" aria-hidden="true" />
-
       <header className={`site-header ${scrolled ? "site-header--scrolled" : ""}`}>
         <div className="site-header__inner">
           <Logo compact />
           <nav id="primary-navigation" className={`site-nav ${menuOpen ? "site-nav--open" : ""}`} aria-label="Main navigation">
-            <a href="#features" onClick={() => setMenuOpen(false)}>Features</a>
-            <a href="#protocol" onClick={() => setMenuOpen(false)}>How it works</a>
-            <a href="#security" onClick={() => setMenuOpen(false)}>Privacy controls</a>
-            <a href="#download" onClick={() => setMenuOpen(false)}>Download</a>
-            <a href="#legal" onClick={() => setMenuOpen(false)}>Policies</a>
+            <a href="#features" onClick={closeMenu}>What it does</a>
+            <a href="#protocol" onClick={closeMenu}>The client</a>
+            <a href="#security" onClick={closeMenu}>Privacy</a>
+            <a href="#legal" onClick={closeMenu}>Policies</a>
           </nav>
           <div className="site-header__actions">
-            <a className="header-status" href={release.pageUrl} target="_blank" rel="noreferrer"><span /> VERSION {release.version}</a>
-            <a className="header-link" href="#download">Get the client <ArrowUpRight size={14} /></a>
-            <button className="menu-toggle" type="button" onClick={() => setMenuOpen((open) => !open)} aria-label={menuOpen ? "Close menu" : "Open menu"} aria-expanded={menuOpen} aria-controls="primary-navigation">{menuOpen ? <X size={19} /> : <Menu size={19} />}</button>
+            <a className="header-release" href={RELEASE_URL} target="_blank" rel="noreferrer">v{APP_VERSION}</a>
+            <a className="header-link" href="#download">Download <ArrowUpRight size={14} aria-hidden="true" /></a>
+            <button className="menu-toggle" type="button" onClick={() => setMenuOpen((open) => !open)} aria-label={menuOpen ? "Close menu" : "Open menu"} aria-expanded={menuOpen} aria-controls="primary-navigation">{menuOpen ? <X size={20} /> : <Menu size={20} />}</button>
           </div>
         </div>
       </header>
 
       <main id="main">
         <section className="hero-section" aria-labelledby="hero-title">
-          <div className="hero-image-layer" aria-hidden="true" />
           <div className="hero-section__inner section-width">
             <div className="hero-copy">
-              <div className="eyebrow"><span className="eyebrow__line" /> WINDOWS NETWORK CLIENT</div>
-              <h1 id="hero-title" className="headline-motion">Private network infrastructure.<br /><em>Controlled at the packet level.</em></h1>
-              <p className="hero-copy__lead">WinDivert-level packet control, DPI-aware routing and a zero-knowledge identity model for Windows.</p>
-              <div className="hero-actions"><DownloadLink release={release} /></div>
+              <p className="eyebrow"><span /> A PRIVATE NETWORK, ON YOUR TERMS</p>
+              <h1 id="hero-title">The internet,<br /><em>on your terms.</em></h1>
+              <p className="hero-copy__lead">Knot.s brings VPN connectivity, network protection and tracker filtering together in one thoughtful desktop app.</p>
+              <div className="hero-actions">
+                <DownloadLink />
+                <a className="text-link" href="#features">Meet the client <ArrowDownRight size={16} aria-hidden="true" /></a>
+              </div>
+              <div className="hero-proof"><span className="hero-proof__rule" /><span>Built for Windows</span><span>·</span><span>Version {APP_VERSION}</span><span>·</span><a href={RELEASE_URL} target="_blank" rel="noreferrer">Release details <ArrowUpRight size={12} aria-hidden="true" /></a></div>
             </div>
             <div className="hero-product"><StatusCard /></div>
           </div>
-          <div className="hero-section__foot section-width"><a className="scroll-note" href="#features"><span className="scroll-note__line" /> EXPLORE THE FEATURES <ChevronDown size={13} /></a><a className="hero-foot-note" href={release.pageUrl} target="_blank" rel="noreferrer">Release {release.version} · published by GitHub <ArrowUpRight size={12} /></a></div>
+          <div className="hero-foot section-width"><span>01 — A clearer kind of connection</span><a href="#features">Scroll to explore <ChevronDown size={13} aria-hidden="true" /></a></div>
         </section>
 
-        <section className="signal-strip reveal-on-scroll" id="release" data-reveal aria-label="Release information">
+        <section className="signal-strip" id="release" aria-label="Release information">
           <div className="section-width signal-strip__inner">
-            <div><span className="mono-label">LATEST RELEASE</span><strong>{release.version} <small>GitHub release</small></strong></div>
-            <div><span className="mono-label">PLATFORM</span><strong>Windows <small>x64</small></strong></div>
-            <div><span className="mono-label">INSTALLER</span><strong>{release.size} <small>.exe</small></strong></div>
-            <div><span className="mono-label">INTEGRITY</span><strong>SHA-256 <small>published</small></strong></div>
+            <div><span>THE LATEST</span><strong>Version {APP_VERSION}</strong><small>Published on GitHub</small></div>
+            <div><span>MADE FOR</span><strong>Windows 64-bit</strong><small>Desktop client</small></div>
+            <div><span>INSTALLER</span><strong>{INSTALLER_SIZE}</strong><small>SHA-256 available</small></div>
+            <a href={RELEASE_URL} target="_blank" rel="noreferrer">See release notes <ArrowUpRight size={14} aria-hidden="true" /></a>
           </div>
         </section>
 
-        <section className={`story-section section-width reveal-on-scroll ${focusedFeature ? "story-section--focus" : ""}`} id="features" data-reveal aria-labelledby="features-title">
-          <div className="section-kicker"><span>01 / WHY KNOTS</span><span className="section-kicker__rule" /></div>
-          <div className="story-section__heading reveal-item" data-reveal-item><h2 id="features-title" className="headline-motion">Packet-level control.<br /><em>Local decisions.</em></h2><p>Core capabilities of the Windows client, described at the level where routing and privacy decisions are made.</p></div>
-          <div className="feature-list">{features.map(({ number, title, description, accent, href }) => <article className={`feature-card feature-card--${accent} reveal-item ${focusedFeature === number ? "feature-card--focused" : ""}`} data-reveal-item onMouseEnter={() => handleFeatureEnter(number)} onMouseLeave={handleFeatureLeave} onFocus={() => handleFeatureEnter(number)} onBlur={handleFeatureLeave} key={number}><div className="feature-card__top"><span className="feature-card__number">{number}</span><span className="feature-card__type">CORE CAPABILITY</span></div><h3>{title}</h3><p>{description}</p><a href={href} target="_blank" rel="noreferrer">View source <ArrowUpRight size={13} aria-hidden="true" /></a></article>)}</div>
+        <section className="story-section section-width" id="features" data-reveal aria-labelledby="features-title">
+          <div className="section-intro">
+            <p className="section-label">A SMALLER TOOLKIT. MORE CONTROL.</p>
+            <h2 id="features-title">Protection that feels<br /><em>straightforward.</em></h2>
+            <p>Start with what matters to you. The desktop client keeps its connection modes and privacy controls in one place—and the source is there to inspect.</p>
+          </div>
+          <div className="feature-list">
+            {features.map(({ number, icon: FeatureIcon, title, label, description, href }) => (
+              <article className="feature-card" key={number}>
+                <div className="feature-card__top"><span>{number}</span><FeatureIcon size={21} strokeWidth={1.5} aria-hidden="true" /></div>
+                <p className="feature-card__label">{label}</p>
+                <h3>{title}</h3>
+                <p className="feature-card__description">{description}</p>
+                <a href={href} target="_blank" rel="noreferrer">Explore the source <ArrowUpRight size={13} aria-hidden="true" /></a>
+              </article>
+            ))}
+          </div>
         </section>
 
-        <section className="protocol-section reveal-on-scroll" id="protocol" data-reveal aria-labelledby="protocol-title">
+        <section className="protocol-section" id="protocol" data-reveal aria-labelledby="protocol-title">
           <div className="section-width protocol-section__inner">
-            <div className="protocol-section__visual reveal-item" data-reveal-item><div className="image-frame"><div className="signal-board" role="img" aria-label="Illustration showing device, DPI bypass and VPN routing layers"><span className="signal-board__axis signal-board__axis--horizontal" /><span className="signal-board__axis signal-board__axis--vertical" /><span className="signal-board__route signal-board__route--one" /><span className="signal-board__route signal-board__route--two" /><i className="signal-board__node signal-board__node--one" /><i className="signal-board__node signal-board__node--two" /><i className="signal-board__node signal-board__node--three" /><i className="signal-board__node signal-board__node--four" /><span className="signal-board__readout">ROUTE DIAGRAM <b>ILLUSTRATIVE</b></span></div><span className="image-frame__tag">CONNECTION LAYERS</span><span className="image-frame__coordinate">STATIC<br />ILLUSTRATION</span></div></div>
-            <div className="protocol-section__copy reveal-item" data-reveal-item><div className="section-kicker"><span>02 / THE CLIENT</span><span className="section-kicker__rule" /></div><h2 id="protocol-title" className="headline-motion">Client<br /><em>capabilities.</em></h2><p>The Windows client applies routing, filtering and connection-mode decisions locally. The diagram is illustrative, not a live network-status feed.</p><div className="protocol-points"><div><span><Route size={15} /></span><p><strong>DPI-aware routing</strong><small>Transport decisions for inspected networks.</small></p></div><div><span><Network size={15} /></span><p><strong>Connection modes</strong><small>VPN and Smart Hybrid controls on the client.</small></p></div><div><span><ShieldCheck size={15} /></span><p><strong>Local filtering</strong><small>Configurable ad, tracker and threat categories.</small></p></div></div><a className="outline-link" href={MODES_SOURCE_URL} target="_blank" rel="noreferrer">Inspect client source <ArrowUpRight size={14} /></a></div>
+            <div className="protocol-art" role="img" aria-label="Illustration of device traffic taking a selected route through network protection layers">
+              <div className="protocol-art__paper"><span className="protocol-art__kicker">A ROUTE YOU CAN UNDERSTAND</span><div className="route-diagram"><span className="route-diagram__line route-diagram__line--one" /><span className="route-diagram__line route-diagram__line--two" /><span className="route-diagram__node route-diagram__node--device"><b>01</b><small>Your device</small></span><span className="route-diagram__node route-diagram__node--filter"><b>02</b><small>Chosen filters</small></span><span className="route-diagram__node route-diagram__node--route"><b>03</b><small>Selected route</small></span></div><div className="protocol-art__footer"><span>NETWORK FLOW</span><span>ILLUSTRATIVE</span></div></div>
+            </div>
+            <div className="protocol-copy">
+              <p className="section-label">ONE DESKTOP CLIENT</p>
+              <h2 id="protocol-title">A little more<br /><em>room to choose.</em></h2>
+              <p>The client brings its connection modes and privacy controls into one clear interface. Choose a mode to fit the network you’re on, then adjust filters when you need them.</p>
+              <ul className="protocol-points">
+                <li><span><Route size={17} aria-hidden="true" /></span><div><strong>DPI-bypass options</strong><small>Connection controls for restrictive networks.</small></div></li>
+                <li><span><Network size={17} aria-hidden="true" /></span><div><strong>VPN and Smart Hybrid</strong><small>Available connection modes in the client.</small></div></li>
+                <li><span><ShieldCheck size={17} aria-hidden="true" /></span><div><strong>Adjustable filters</strong><small>Ads, trackers, malware and phishing categories.</small></div></li>
+              </ul>
+              <a className="underlined-link" href={MODES_SOURCE_URL} target="_blank" rel="noreferrer">Inspect the client source <ArrowUpRight size={14} aria-hidden="true" /></a>
+            </div>
           </div>
         </section>
 
-        <section className="security-section reveal-on-scroll" id="security" data-reveal aria-labelledby="security-title">
-          <div className="section-width security-section__inner">
-            <div className="security-section__copy reveal-item" data-reveal-item><div className="section-kicker"><span>03 / PRIVACY CONTROLS</span><span className="section-kicker__rule" /></div><h2 id="security-title" className="headline-motion">Privacy<br /><em>controls.</em></h2><p>Filtering and identity decisions remain on the client. Knots Connect does not maintain a central activity log for browsing, routing or DNS decisions.</p><div className="security-callout"><ShieldCheck size={17} aria-hidden="true" /><div><strong>Local filtering and identity</strong><small>Decisions execute on the Windows client.</small></div><Check size={15} aria-hidden="true" /></div><a className="outline-link security-source-link" href={PRIVACY_SOURCE_URL} target="_blank" rel="noreferrer">Review privacy source <ArrowUpRight size={14} /></a></div>
-            <div className="security-section__visual reveal-item" data-reveal-item><div className="security-orbit" role="img" aria-label="Illustration of user-controlled privacy filter categories"><div className="security-orbit__core"><ShieldCheck size={22} /><span>FILTER<br />CONTROLS</span></div><i /><i /><i /><span className="security-orbit__beam" /></div><div className="orbit-caption"><span className="status-dot" /> USER-CONTROLLABLE CATEGORIES</div></div>
+        <section className="security-section section-width" id="security" data-reveal aria-labelledby="security-title">
+          <div className="security-section__copy">
+            <p className="section-label">PRIVACY, WITH THE DETAILS IN VIEW</p>
+            <h2 id="security-title">See what’s there.<br /><em>Decide what stays.</em></h2>
+            <p>The public client source includes category-based ad and tracker filtering. Knot.s puts those choices in the app, so you can review what’s available and set the controls that suit you.</p>
+            <a className="underlined-link" href={PRIVACY_SOURCE_URL} target="_blank" rel="noreferrer">Review the privacy-filter source <ArrowUpRight size={14} aria-hidden="true" /></a>
+          </div>
+          <div className="security-card">
+            <div className="security-card__header"><span>FILTER CONTROLS</span><span className="security-card__status"><i /> USER SELECTABLE</span></div>
+            <div className="filter-row"><span className="filter-row__icon"><ShieldCheck size={18} aria-hidden="true" /></span><span><strong>Ads</strong><small>Category filter</small></span><Check size={17} aria-label="Available" /></div>
+            <div className="filter-row"><span className="filter-row__icon"><Network size={18} aria-hidden="true" /></span><span><strong>Trackers</strong><small>Category filter</small></span><Check size={17} aria-label="Available" /></div>
+            <div className="filter-row"><span className="filter-row__icon"><Route size={18} aria-hidden="true" /></span><span><strong>Malware &amp; phishing</strong><small>Category filters</small></span><Check size={17} aria-label="Available" /></div>
+            <p className="security-card__note">Options shown as supported categories—not live network activity.</p>
           </div>
         </section>
 
-        <section className="download-section reveal-on-scroll" id="download" data-reveal aria-labelledby="download-title">
-          <div className="download-section__grid" aria-hidden="true" />
+        <section className="download-section" id="download" data-reveal aria-labelledby="download-title">
           <div className="section-width download-section__inner">
-            <div className="reveal-item" data-reveal-item><div className="eyebrow"><span className="eyebrow__line" /> WINDOWS CLIENT · {release.version}</div><h2 id="download-title" className="headline-motion">Download the<br /><em>Windows client.</em></h2></div>
-            <div className="download-section__action reveal-item" data-reveal-item><p>Download the Windows 64-bit installer, then verify its SHA-256 against the publisher’s release page.</p><DownloadLink release={release} /><span className="download-section__note">Windows x64 <span>·</span> {release.size} <span>·</span> Minimum OS version not specified</span><div className="checksum-panel"><div><span>INSTALLER SHA-256</span><a href={release.pageUrl} target="_blank" rel="noreferrer">Verify on GitHub <ArrowUpRight size={12} /></a></div><code>{release.sha256}</code></div><p className="release-caveat">The installer checksum is published with the GitHub release for independent verification.</p></div>
+            <div className="download-section__copy"><p className="section-label">KNOT.S FOR WINDOWS · v{APP_VERSION}</p><h2 id="download-title">Ready when<br /><em>you are.</em></h2><p>Get the Windows 64-bit installer, then verify its SHA-256 against the publisher’s release page.</p><DownloadLink /></div>
+            <div className="download-details">
+              <div className="download-detail"><span>PLATFORM</span><strong>Windows 64-bit</strong></div>
+              <div className="download-detail"><span>VERSION</span><strong>{APP_VERSION}</strong></div>
+              <div className="download-detail"><span>FILE SIZE</span><strong>{INSTALLER_SIZE}</strong></div>
+              <div className="checksum-panel"><div><span>INSTALLER SHA-256</span><a href={RELEASE_URL} target="_blank" rel="noreferrer">Verify on GitHub <ArrowUpRight size={12} aria-hidden="true" /></a></div><code>{INSTALLER_SHA256}</code></div>
+              <p className="release-caveat">Minimum OS version is not specified on the release page. A separate code-signature detail is not listed; use the published checksum to verify the downloaded file.</p>
+            </div>
           </div>
         </section>
+
         <LegalSection />
       </main>
 
-      <footer className="site-footer"><div className="section-width site-footer__inner"><Logo /><div className="site-footer__meta"><span>© 2026 KNOTS CONNECT</span><a href={PRIVACY_SOURCE_URL} target="_blank" rel="noreferrer">Privacy-filter source</a><a href={release.pageUrl} target="_blank" rel="noreferrer">Release notes + SHA-256</a><a href={SOURCE_REPOSITORY_URL} target="_blank" rel="noreferrer">GitHub <ArrowUpRight size={13} /></a><a href="#top">Back to top <ArrowUpRight size={13} /></a></div></div></footer>
+      <footer className="site-footer">
+        <div className="section-width site-footer__inner">
+          <div className="site-footer__brand"><Logo /><p>Private connection. Clear choices.</p></div>
+          <div className="site-footer__meta">
+            <span>© 2026 KNOT.S</span>
+            <a href={PRIVACY_SOURCE_URL} target="_blank" rel="noreferrer">Privacy-filter source</a>
+            <a href={RELEASE_URL} target="_blank" rel="noreferrer">Release notes + SHA-256</a>
+            <a href={SOURCE_REPOSITORY_URL} target="_blank" rel="noreferrer">GitHub <ArrowUpRight size={13} aria-hidden="true" /></a>
+            <a href="#top">Back to top <ArrowUpRight size={13} aria-hidden="true" /></a>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }
