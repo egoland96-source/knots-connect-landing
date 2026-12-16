@@ -1,54 +1,80 @@
 import { useEffect, useState } from "react";
 
-type LogoProps = { animated?: boolean };
-
-function Logo({ animated = false }: LogoProps) {
+function Wordmark() {
   return (
     <a className="brand" href="#top" aria-label="Knot.s home">
-      <svg className={`brand-mark${animated ? " brand-mark--animated" : ""}`} viewBox="0 0 32 32" aria-hidden="true">
-        <path className="brand-mark__stroke brand-mark__stem" d="M7 4.5v23" />
-        <path className="brand-mark__stroke brand-mark__upper" d="M7.5 16 24 5" />
-        <path className="brand-mark__stroke brand-mark__lower" d="m7.5 16 16.5 11" />
-        <circle className="brand-mark__dot" cx="27" cy="27" r="2" />
-      </svg>
-      <span className="brand__wordmark">Knot<span>.</span>s</span>
+      <span className="brand__wordmark" aria-hidden="true">
+        <span className="brand__initial">K</span><span className="brand__middle">not</span><span className="brand__period">.</span><span className="brand__last">s</span>
+      </span>
     </a>
+  );
+}
+
+function TunnelArtwork() {
+  return (
+    <svg className="hero-visual__art" viewBox="0 0 1440 580" preserveAspectRatio="xMidYMid slice" role="img" aria-labelledby="tunnel-title tunnel-description">
+      <title id="tunnel-title">Knot.s perspective field</title>
+      <desc id="tunnel-description">A deep navy geometric tunnel formed by white lines converging into the distance.</desc>
+      <defs>
+        <radialGradient id="tunnel-ground" cx="50%" cy="49%" r="74%">
+          <stop offset="0" stopColor="#18264a" />
+          <stop offset="1" stopColor="#0B132B" />
+        </radialGradient>
+        <linearGradient id="tunnel-edge" x1="0" x2="1" y1="0" y2="1">
+          <stop offset="0" stopColor="#ffffff" stopOpacity=".46" />
+          <stop offset=".54" stopColor="#ffffff" stopOpacity=".14" />
+          <stop offset="1" stopColor="#ffffff" stopOpacity=".34" />
+        </linearGradient>
+      </defs>
+      <rect width="1440" height="580" fill="url(#tunnel-ground)" />
+      <g className="hero-visual__tunnel" fill="none" stroke="url(#tunnel-edge)" strokeWidth="1">
+        <path d="M-110-120H1550V700H-110Z" />
+        <path d="M55 18H1385L1165 560H275Z" />
+        <path d="M205 67H1235L1050 500H390Z" />
+        <path d="M355 113H1085L945 440H495Z" />
+        <path d="M485 153H955L850 385H590Z" />
+        <path d="M590 188H850L785 330H655Z" />
+      </g>
+      <g className="hero-visual__rays" fill="none" stroke="#ffffff" strokeOpacity=".18" strokeWidth="1">
+        <path d="M0 0 640 205M0 145 640 225M0 290 640 245M0 435 640 265M0 580 640 285" />
+        <path d="M1440 0 800 205M1440 145 800 225M1440 290 800 245M1440 435 800 265M1440 580 800 285" />
+        <path d="M0 0 720 240M250 0 720 240M500 0 720 240M940 0 720 240M1190 0 720 240M1440 0 720 240" />
+        <path d="M0 580 720 340M250 580 720 340M500 580 720 340M940 580 720 340M1190 580 720 340M1440 580 720 340" />
+      </g>
+      <g fill="#f8fafc" fillOpacity=".72">
+        <circle cx="55" cy="18" r="2" /><circle cx="1385" cy="18" r="2" />
+        <circle cx="275" cy="560" r="2" /><circle cx="1165" cy="560" r="2" />
+        <circle cx="355" cy="113" r="1.7" /><circle cx="1085" cy="113" r="1.7" />
+        <circle cx="495" cy="440" r="1.7" /><circle cx="945" cy="440" r="1.7" />
+      </g>
+      <path className="hero-visual__signal" d="M-40 430 640 250 720 240 800 250 1480 430" fill="none" stroke="#f8fafc" strokeWidth="1.4" />
+    </svg>
   );
 }
 
 export default function Home() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") setMenuOpen(false);
     };
+    let frame = 0;
+    const onScroll = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        setIsScrolled(window.scrollY > 50);
+        frame = 0;
+      });
+    };
+    setIsScrolled(window.scrollY > 50);
     window.addEventListener("keydown", onKeyDown);
-
-    document.documentElement.classList.add("js-motion");
-    const revealTargets = document.querySelectorAll<HTMLElement>(".reveal");
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) {
-      revealTargets.forEach((target) => target.classList.add("is-visible"));
-    } else {
-      const observer = new IntersectionObserver((entries, currentObserver) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add("is-visible");
-            currentObserver.unobserve(entry.target);
-          }
-        });
-      }, { threshold: 0.12, rootMargin: "0px 0px -5% 0px" });
-      revealTargets.forEach((target) => observer.observe(target));
-      return () => {
-        window.removeEventListener("keydown", onKeyDown);
-        observer.disconnect();
-        document.documentElement.classList.remove("js-motion");
-      };
-    }
-
+    window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
       window.removeEventListener("keydown", onKeyDown);
-      document.documentElement.classList.remove("js-motion");
+      window.removeEventListener("scroll", onScroll);
+      if (frame) window.cancelAnimationFrame(frame);
     };
   }, []);
 
@@ -57,13 +83,13 @@ export default function Home() {
   return (
     <div className="site-shell" id="top">
       <a className="skip-link" href="#main">Skip to content</a>
-      <header className="site-header">
+      <header className={`site-header${isScrolled ? " site-header--scrolled" : ""}`}>
         <div className="site-header__inner">
-          <Logo animated />
           <nav id="primary-navigation" className={`site-nav${menuOpen ? " site-nav--open" : ""}`} aria-label="Main navigation">
             <a href="#company" onClick={closeMenu}>Company</a>
             <a href="#brands" onClick={closeMenu}>Brands</a>
           </nav>
+          <Wordmark />
           <button className="menu-toggle" type="button" onClick={() => setMenuOpen((open) => !open)} aria-label={menuOpen ? "Close menu" : "Open menu"} aria-expanded={menuOpen} aria-controls="primary-navigation">
             <span /><span />
           </button>
@@ -76,10 +102,19 @@ export default function Home() {
             <p className="eyebrow hero-eyebrow">KNOT.S <span>/</span> TECHNOLOGY COMPANY</p>
             <h1 id="hero-title"><span className="hero-title-line">AI research.</span><span className="hero-title-line">Network technology.</span></h1>
             <div className="hero-intro">
-              <p>Knot.s is a technology company developing Mowet, an AI initiative focused on reasoning and deep research, and BendSwitch, a network and connectivity brand.</p>
-              <a className="text-link" href="#brands">View our brands <span aria-hidden="true">↓</span></a>
+              <p><strong>Knot.s is an independent technology company.</strong> We develop Mowet for reasoning AI and deep research, and BendSwitch for open network and connectivity architecture.</p>
             </div>
-            <div className="hero-baseline" aria-hidden="true"><span /></div>
+          </div>
+          <div className="hero-visual" aria-label="Inside Knot.s editorial feature">
+            <TunnelArtwork />
+            <div className="hero-visual__shade" aria-hidden="true" />
+            <div className="hero-card">
+              <span className="hero-card__eyebrow">KNOT.S <span>—</span> FIELD NOTES 01</span>
+              <h2>Inside Knot.s</h2>
+              <p>— Building reasoning AI &amp; open network architecture</p>
+              <a className="hero-card__link" href="#brands">Explore <span aria-hidden="true">↗</span></a>
+            </div>
+            <span className="hero-visual__caption" aria-hidden="true">REASONING&nbsp; / &nbsp;NETWORKS&nbsp; / &nbsp;WHAT CONNECTS THEM</span>
           </div>
         </section>
 
@@ -119,7 +154,7 @@ export default function Home() {
 
       <footer className="site-footer">
         <div className="section-width site-footer__inner">
-          <Logo />
+          <a className="brand" href="#top" aria-label="Knot.s home"><span className="brand__wordmark"><span className="brand__initial">K</span><span className="brand__middle">not</span><span className="brand__period">.</span><span className="brand__last">s</span></span></a>
           <span>AI research&nbsp; · &nbsp;Network technology</span>
           <span>© {new Date().getFullYear()} Knot.s</span>
         </div>

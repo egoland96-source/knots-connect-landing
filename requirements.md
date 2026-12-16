@@ -2,14 +2,16 @@
 
 ## Brand and content
 
-Knot.s is the parent technology company. Mowet and BendSwitch are portfolio brands, not interchangeable names for the company. Mowet is an in-development AI initiative focused on reasoning and deep research. Its presentation is text-led, with no external link or application image. Preserve its guiding idea: “Think to thinking, to reasoning, research, unknown to known.” BendSwitch is the network and connectivity brand; its description can mention existing VPN, WireGuard-based connectivity, and DPI-aware routing, but the company homepage must not become a download page.
+Knot.s is the parent technology company. Mowet and BendSwitch are portfolio brands, not interchangeable names for the company. Mowet is an in-development AI initiative focused on reasoning and deep research; its presentation is text-led, with no product image or external link. Preserve its guiding idea: “Think to thinking, to reasoning, research, unknown to known.” BendSwitch is the network/connectivity brand; its description may mention VPN, WireGuard-based connectivity and DPI-aware routing, but the company homepage is not a download page.
 
-The hero should state clearly that Knot.s works across AI research and network technology. Keep the site's established English content. Existing VPN legal drafts and unsupported service-wide claims must not be presented as Knot.s company policy. Do not show the old VPN application screenshot, installer or checksum in this corporate site.
+Keep the site's established English content. Existing VPN legal drafts and unsupported service-wide claims must not be presented as Knot.s company policy. Do not show the old VPN screenshot, installer or checksum.
 
-## Visual and motion direction
+## Navbar and scroll behavior
 
-Use a restrained, human-edited corporate presentation: cool white `#F8FAFC`, deep navy `#182235`, and limited blue accents. Use Inter or a similar clean sans-serif. Prefer typography, alignment, and fine rules over illustration and decoration. Do not use generated-looking AI motifs such as glowing nodes, abstract network maps, gradients, floating labels, status pills, or app mockups. Avoid oversized marketing slogans and excessive badges. Do not imitate Anthropic's palette, serif typography, copy, layout, or brand mark.
+The navbar is sticky. At the top of the page (`scrollY <= 50px`), its exact centered wordmark is “Knot.s”, with no separate K. icon. When `scrollY > 50px`, animate the middle `not` and trailing `s` inward using opacity and max-width so the same centered wordmark becomes “K.”; the blue period remains visible. The navbar height contracts during the same transition. It must expand back to “Knot.s” at the top and remain usable across desktop and mobile.
 
-Keep the typographic/editorial layout, but add a small number of considered animations to give the site more identity and finish: an original Knot.s `K.` mark that draws on first entrance, a brief staggered hero entrance, and gentle scroll reveals for brand sections. Small link and navigation hover transitions are appropriate. No looping, parallax, glow, large movement, or animation that delays reading.
+## Hero and visual direction
 
-Present Mowet and BendSwitch as two editorial portfolio rows with plain-language descriptions. Keep mobile navigation accessible; support Escape to close it, preserve visible keyboard focus, avoid horizontal overflow at 320–430 px, and honor reduced-motion preferences for every animation and reveal. If JavaScript is unavailable, all content remains visible.
+Use the existing cool-white `#F8FAFC`, deep navy `#182235` and blue accents in the editorial site. The intro text spans the available content width as one block: its first sentence is bold, the continuation regular. Immediately below it, add a full-width, large SVG/Canvas optical-depth scene in dark night blue `#0B132B` and deep navy, with crisp white lines that converge as a geometric tunnel/network. Center a sharp editorial cover card in its open center with the title “Inside Knot.s — Building reasoning AI & open network architecture” and an “Explore” link to the brand portfolio.
+
+Do not imitate Anthropic's colors, fonts, wordmark, copy or page layout. The motion can be considered and purposeful; preserve accessibility, visible keyboard focus, Escape-close mobile navigation, reduced-motion support, and no horizontal overflow from 320–430 px. The hero scene and text remain usable without motion.
