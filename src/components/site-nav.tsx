@@ -7,23 +7,23 @@ export function SiteNav() {
   const [open, setOpen] = useState(false);
 
   return (
-    <header className="fixed left-0 right-0 top-0 z-50 border-b border-white/5 bg-[#0a0a0f]/30 backdrop-blur-md">
+    <header className="fixed left-0 right-0 top-0 z-50 border-b border-white/5 bg-[#0a0a0a]/30 backdrop-blur-md">
       <nav className="mx-auto flex max-w-[1240px] items-center justify-between px-5 py-4 lg:px-8">
         <Brand />
 
         {/* Desktop nav */}
         <div className="hidden items-center gap-8 md:flex">
-          <a href="#features" className="text-sm text-[#94a3b8] transition hover:text-white">
+          <a href="#features" className="text-sm text-[#a3a3a3] transition hover:text-white">
             Özellikler
           </a>
-          <a href="#download" className="text-sm text-[#94a3b8] transition hover:text-white">
+          <a href="#download" className="text-sm text-[#a3a3a3] transition hover:text-white">
             İndir
           </a>
           <a
             href="https://github.com/egoland96-source/knots-connect-desktop"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-sm text-[#94a3b8] transition hover:text-white"
+            className="text-sm text-[#a3a3a3] transition hover:text-white"
           >
             GitHub
           </a>
@@ -49,19 +49,19 @@ export function SiteNav() {
 
         {/* Mobile menu */}
         {open && (
-            <div className="absolute left-0 right-0 top-16 mx-5 rounded-xl border border-white/10 bg-[#0a0a0f]/30 p-4 backdrop-blur-md md:hidden">
+            <div className="absolute left-0 right-0 top-16 mx-5 rounded-xl border border-white/10 bg-[#0a0a0a]/30 p-4 backdrop-blur-md md:hidden">
             <div className="flex flex-col gap-3">
-              <a href="#features" className="text-sm text-[#94a3b8] transition hover:text-white">
+              <a href="#features" className="text-sm text-[#a3a3a3] transition hover:text-white">
                 Özellikler
               </a>
-              <a href="#download" className="text-sm text-[#94a3b8] transition hover:text-white">
+              <a href="#download" className="text-sm text-[#a3a3a3] transition hover:text-white">
                 İndir
               </a>
               <a
                 href="https://github.com/egoland96-source/knots-connect-desktop"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-sm text-[#94a3b8] transition hover:text-white"
+                className="text-sm text-[#a3a3a3] transition hover:text-white"
               >
                 GitHub
               </a>

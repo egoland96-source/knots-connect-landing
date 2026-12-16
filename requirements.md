@@ -8,10 +8,16 @@ Keep the site's established English content. Existing VPN legal drafts and unsup
 
 ## Navbar and scroll behavior
 
-The navbar is sticky. At the top of the page (`scrollY <= 50px`), its exact centered wordmark is “Knot.s”, with no separate K. icon. When `scrollY > 50px`, animate the middle `not` and trailing `s` inward using opacity and max-width so the same centered wordmark becomes “K.”; the blue period remains visible. The navbar height contracts during the same transition. It must expand back to “Knot.s” at the top and remain usable across desktop and mobile.
+The navbar is sticky. At the top of the page (`scrollY <= 50px`), its exact centered wordmark is “Knot.s”. When `scrollY > 50px`, animate “not” and “s” inward using opacity and max-width so the same centered wordmark becomes “K.”; compact the navbar height at the same time. Restore the full mark at the top.
 
-## Hero and visual direction
+## Company palette and hero visual
 
-Use the existing cool-white `#F8FAFC`, deep navy `#182235` and blue accents in the editorial site. The intro text spans the available content width as one block: its first sentence is bold, the continuation regular. Immediately below it, add a full-width, large SVG/Canvas optical-depth scene in dark night blue `#0B132B` and deep navy, with crisp white lines that converge as a geometric tunnel/network. Center a sharp editorial cover card in its open center with the title “Inside Knot.s — Building reasoning AI & open network architecture” and an “Explore” link to the brand portfolio.
+The Knot.s parent-company interface uses only black, white and dark gray. Remove blue and navy accents from the company palette and interaction states. Blue is reserved for Mowet alone; use it only for Mowet-specific labeling or its brand row. The BendSwitch row and all shared site components remain monochrome.
 
-Do not imitate Anthropic's colors, fonts, wordmark, copy or page layout. The motion can be considered and purposeful; preserve accessibility, visible keyboard focus, Escape-close mobile navigation, reduced-motion support, and no horizontal overflow from 320–430 px. The hero scene and text remain usable without motion.
+Keep the hero intro as a full-width text block: the first sentence is bold and the continuation regular. Immediately below it, use a large, deep-black surface/pool with a subtle grayscale gradient light pool and fine dotted/grid texture. Remove the perspective tunnel artwork and fixed “Inside Knot.s” card.
+
+Center an editorial dynamic board in the black surface. Rotate among these illustrative notes every three seconds with a soft transition: system status/reasoning engine and network layer; Mowet's “Think to thinking, unknown to known” research direction; BendSwitch low-latency open routing. Label the board as an editorial rotation, not an actual telemetry feed. The board pauses its automatic changes when `prefers-reduced-motion: reduce` is active.
+
+Along the pool's lower edge, place a fine-rule-separated live ticker that moves from left to right with concise technical notes: Reasoning AI Systems, Zero-Overhead Network Routing, Independent Research Lab, Open Connectivity Architecture. Use duplicate visual content for a seamless loop but expose the content only once to assistive technology. Disable the ticker movement under reduced motion and show a legible static state.
+
+Preserve keyboard focus, Escape-close mobile navigation, responsive layout without horizontal overflow at 320–430 px, and reduced-motion support. The status notes are presentation copy only; do not imply actual backend telemetry.
