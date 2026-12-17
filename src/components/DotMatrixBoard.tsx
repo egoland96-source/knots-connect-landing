@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from "react";
 
 type Scene = {
   kind: "mowet" | "bendswitch" | "knot";
-  brand: string;
-  message: string;
-  mobileMessage: [string, string];
+  title: string;
+  descriptor: string;
+  mobileDescriptor: [string, string];
+  tagline: string;
+  fragments: [string, string, string];
 };
-type Phase = "hold" | "transition";
+type Phase = "hold" | "exit" | "enter";
 type Point = { x: number; y: number; row: number; column: number; seed: number };
 type Ripple = { x: number; y: number; started: number };
 type PointerState = {
@@ -22,26 +24,46 @@ type GestureStart = { x: number; y: number } | null;
 const scenes: Scene[] = [
   {
     kind: "mowet",
-    brand: "Mowet",
-    message: "AI that finds signal in deep research.",
-    mobileMessage: ["Finds signal in", "deep research."],
+    title: "Mowet.",
+    descriptor: "AI that finds signal in deep research.",
+    mobileDescriptor: ["Finds signal", "in deep research."],
+    tagline: "Built to reason, not just reply.",
+    fragments: [
+      "filter: noise -> signal",
+      "reasoning.step  [verified]",
+      "sources.scanned: 14  ·  match: high",
+    ],
   },
   {
     kind: "bendswitch",
-    brand: "BendSwitch",
-    message: "Keeps data moving around network blocks.",
-    mobileMessage: ["Routes around", "network blocks."],
+    title: "BendSwitch.",
+    descriptor: "Keeps data moving around network blocks.",
+    mobileDescriptor: ["Routes around", "network blocks."],
+    tagline: "When the path blocks, the network bends.",
+    fragments: [
+      "route.primary   [blocked]",
+      "fallback.bend   -> active",
+      "latency: stable · path: open",
+    ],
   },
   {
     kind: "knot",
-    brand: "Knot.s",
-    message: "Connects AI reasoning to open networks.",
-    mobileMessage: ["Connects AI", "to open networks."],
+    title: "Knot.s",
+    descriptor: "Connects AI reasoning to open networks.",
+    mobileDescriptor: ["Connects AI", "to open networks."],
+    tagline: "Intelligence needs a path to travel.",
+    fragments: [
+      "agent.core      <-> net.edge",
+      "node.sync       [connected]",
+      "protocol: open  ·  state: ready",
+    ],
   },
 ];
 
-const holdDuration = 4200;
-const transitionDuration = 640;
+const holdDuration = 5600;
+const exitDuration = 1050;
+const enterDuration = 1250;
+const ticker = "REASONING AI · DEEP RESEARCH · OPEN NETWORK ROUTING ·";
 
 function clamp(value: number, min = 0, max = 1) {
   return Math.max(min, Math.min(max, value));
@@ -55,6 +77,21 @@ function smoothstep(edge0: number, edge1: number, value: number) {
 function seedAt(index: number) {
   const value = Math.sin(index * 127.1 + 311.7) * 43758.5453;
   return value - Math.floor(value);
+}
+
+function traceRoundedRect(context: CanvasRenderingContext2D, x: number, y: number, width: number, height: number, radius: number) {
+  const r = Math.min(radius, width / 2, height / 2);
+  context.beginPath();
+  context.moveTo(x + r, y);
+  context.lineTo(x + width - r, y);
+  context.quadraticCurveTo(x + width, y, x + width, y + r);
+  context.lineTo(x + width, y + height - r);
+  context.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
+  context.lineTo(x + r, y + height);
+  context.quadraticCurveTo(x, y + height, x, y + height - r);
+  context.lineTo(x, y + r);
+  context.quadraticCurveTo(x, y, x + r, y);
+  context.closePath();
 }
 
 export default function DotMatrixBoard() {
@@ -89,14 +126,13 @@ export default function DotMatrixBoard() {
     let baseContext: CanvasRenderingContext2D | null = null;
     let frame = 0;
     let lastFrame = 0;
-    let time = 0;
+    let phase: Phase = "hold";
+    let phaseStarted = 0;
+    let pendingScene = (activeSceneRef.current + 1) % scenes.length;
+    let direction: 1 | -1 = 1;
     let lightX = 0;
     let lightY = 0;
     let lightReady = false;
-    let phase: Phase = "hold";
-    let phaseStarted = 0;
-    let pendingScene = 1;
-    let direction: 1 | -1 = 1;
 
     const buildBoard = () => {
       const rect = surface.getBoundingClientRect();
@@ -126,95 +162,54 @@ export default function DotMatrixBoard() {
       baseContext = baseCanvas.getContext("2d", { alpha: false });
       if (!baseContext) return;
       baseContext.setTransform(dpr, 0, 0, dpr, 0, 0);
-      baseContext.fillStyle = "#080808";
+      const glowRadius = Math.max(width, height) * 0.82;
+      const background = baseContext.createRadialGradient(width / 2, height / 2, 0, width / 2, height / 2, glowRadius);
+      background.addColorStop(0, "#161616");
+      background.addColorStop(0.56, "#0d0d0d");
+      background.addColorStop(1, "#070707");
+      baseContext.fillStyle = background;
       baseContext.fillRect(0, 0, width, height);
       for (const point of points) {
         baseContext.beginPath();
         baseContext.arc(point.x, point.y, Math.max(0.8, spacing * 0.1), 0, Math.PI * 2);
-        baseContext.fillStyle = "rgba(255,255,255,0.13)";
+        baseContext.fillStyle = "rgba(255,255,255,0.12)";
         baseContext.fill();
       }
     };
 
     const drawDot = (x: number, y: number, radius: number, alpha: number) => {
       if (alpha <= 0.01) return;
-      context.globalAlpha = alpha;
-      context.fillStyle = "#fff";
+      const previousAlpha = context.globalAlpha;
+      context.globalAlpha = previousAlpha * alpha;
+      context.fillStyle = "#FFFFFF";
       context.beginPath();
       context.arc(x, y, radius, 0, Math.PI * 2);
       context.fill();
-      context.globalAlpha = 1;
+      context.globalAlpha = previousAlpha;
     };
 
-    const drawAmbientTexture = (scene: Scene, now: number, alpha: number) => {
-      if (reducedMotion) return;
-      const stride = width < 640 ? 8 : 6;
-      for (let index = 0; index < points.length; index += stride) {
-        const point = points[index];
-        const wave = Math.sin(now * 0.00055 + point.row * 0.14 + point.seed * 8);
-        const activity = scene.kind === "mowet" ? 0.16 : scene.kind === "bendswitch" ? 0.1 : 0.13;
-        if (wave < 0.72) continue;
-        const drift = reducedMotion ? 0 : Math.sin(now * 0.0003 + point.column * 0.2) * spacing * 0.18;
-        drawDot(point.x, point.y + drift, spacing * 0.14, alpha * activity * wave);
+    const rippleOffset = (x: number, y: number, now: number) => {
+      if (reducedMotion) return { x: 0, y: 0 };
+      let offsetX = 0;
+      let offsetY = 0;
+      for (const ripple of pointerRef.current.ripples) {
+        const progress = clamp((now - ripple.started) / 1000);
+        if (progress >= 1) continue;
+        const dx = x - ripple.x;
+        const dy = y - ripple.y;
+        const distance = Math.hypot(dx, dy) || 1;
+        const ringRadius = 10 + progress * 116;
+        const proximity = Math.exp(-Math.pow((distance - ringRadius) / 30, 2));
+        const strength = proximity * (1 - progress) * 5;
+        offsetX += (dx / distance) * strength;
+        offsetY += (dy / distance) * strength;
       }
-    };
-
-    const drawSceneMotion = (scene: Scene, now: number, alpha: number) => {
-      const centerX = width / 2;
-      const visualY = height * 0.72;
-      const motionTime = reducedMotion ? 0 : now;
-      context.save();
-      context.globalAlpha = alpha;
-      context.lineWidth = 1;
-      context.strokeStyle = "rgba(255,255,255,0.34)";
-
-      if (scene.kind === "mowet") {
-        const maxRadius = Math.min(width * 0.28, height * 0.2);
-        const radius = reducedMotion ? maxRadius * 0.72 : (motionTime * 0.028) % Math.max(1, maxRadius);
-        context.beginPath();
-        context.arc(centerX, visualY, radius, 0, Math.PI * 2);
-        context.stroke();
-        for (let index = 0; index < 18; index++) {
-          const angle = index * Math.PI * 2 / 18 + (reducedMotion ? 0 : motionTime * 0.00012);
-          const distance = maxRadius * (0.24 + seedAt(index + 30) * 0.72);
-          const drift = Math.sin(motionTime * 0.0005 + index) * spacing * 0.4;
-          drawDot(centerX + Math.cos(angle) * (distance + drift), visualY + Math.sin(angle) * (distance + drift), spacing * 0.22, 0.28 * alpha);
-        }
-      } else if (scene.kind === "bendswitch") {
-        const gap = Math.max(28, spacing * 5);
-        const routeY = visualY;
-        const bendY = routeY - Math.max(18, spacing * 3.5);
-        context.beginPath();
-        context.moveTo(width * 0.1, routeY);
-        context.lineTo(centerX - gap / 2, routeY);
-        context.moveTo(centerX + gap / 2, routeY);
-        context.lineTo(width * 0.9, routeY);
-        context.moveTo(centerX - gap / 2, routeY);
-        context.quadraticCurveTo(centerX, bendY, centerX + gap / 2, routeY);
-        context.stroke();
-        context.fillStyle = "rgba(0,0,0,0.95)";
-        context.fillRect(centerX - gap / 2, routeY - spacing * 2.6, gap, spacing * 5.2);
-        const progress = reducedMotion ? 0.7 : (motionTime * 0.00013) % 1;
-        const packetX = width * 0.1 + progress * width * 0.8;
-        const packetY = packetX < centerX - gap / 2 || packetX > centerX + gap / 2
-          ? routeY
-          : bendY + Math.sin(progress * Math.PI) * spacing * 0.3;
-        drawDot(packetX, packetY, spacing * 0.38, 0.9 * alpha);
-      } else {
-        const leftPulse = reducedMotion ? 0 : Math.sin(motionTime * 0.0007) * spacing * 1.5;
-        context.beginPath();
-        context.moveTo(width * 0.12, visualY + leftPulse);
-        context.bezierCurveTo(width * 0.32, visualY - 18, centerX - 20, visualY + 18, centerX, visualY);
-        context.bezierCurveTo(centerX + 20, visualY - 18, width * 0.68, visualY + 18, width * 0.88, visualY - leftPulse);
-        context.stroke();
-        drawDot(centerX, visualY, spacing * 0.48, 0.9 * alpha);
-      }
-      context.restore();
+      return { x: offsetX, y: offsetY };
     };
 
     const drawPointerEffects = (now: number, scene: Scene) => {
       const pointer = pointerRef.current;
-      const visibility = pointer.active ? 1 : clamp(1 - (now - pointer.lastMove) / 700);
+      const visibility = pointer.active ? 1 : clamp(1 - (now - pointer.lastMove) / 760);
       if (visibility <= 0.01) return;
       if (!lightReady) {
         lightX = pointer.x;
@@ -224,14 +219,14 @@ export default function DotMatrixBoard() {
         lightX = pointer.x;
         lightY = pointer.y;
       } else {
-        lightX += (pointer.x - lightX) * 0.22;
-        lightY += (pointer.y - lightY) * 0.22;
+        lightX += (pointer.x - lightX) * 0.2;
+        lightY += (pointer.y - lightY) * 0.2;
       }
 
-      const radius = Math.min(250, Math.max(110, Math.max(width, height) * 0.28));
+      const radius = Math.min(230, Math.max(100, Math.max(width, height) * 0.26));
       const glow = context.createRadialGradient(lightX, lightY, 0, lightX, lightY, radius);
-      glow.addColorStop(0, `rgba(255,255,255,${0.1 * visibility})`);
-      glow.addColorStop(0.5, `rgba(255,255,255,${0.045 * visibility})`);
+      glow.addColorStop(0, `rgba(255,255,255,${0.105 * visibility})`);
+      glow.addColorStop(0.48, `rgba(255,255,255,${0.045 * visibility})`);
       glow.addColorStop(1, "rgba(255,255,255,0)");
       context.fillStyle = glow;
       context.fillRect(lightX - radius, lightY - radius, radius * 2, radius * 2);
@@ -240,74 +235,171 @@ export default function DotMatrixBoard() {
         const point = points[index];
         const distance = Math.hypot(point.x - lightX, point.y - lightY);
         if (distance > radius) continue;
-        const strength = (1 - smoothstep(radius * 0.22, radius, distance)) * visibility;
-        drawDot(point.x, point.y, spacing * (0.14 + strength * 0.16), strength * 0.72);
-      }
-
-      if (pointer.pressing && scene.kind === "bendswitch") {
-        context.save();
-        context.strokeStyle = `rgba(255,255,255,${0.48 * visibility})`;
-        context.lineWidth = 1.2;
-        context.beginPath();
-        context.moveTo(width * 0.34, height * 0.72);
-        context.quadraticCurveTo(width / 2, height * 0.64, width * 0.66, height * 0.72);
-        context.stroke();
-        context.restore();
-      } else if (pointer.pressing && scene.kind === "knot") {
-        context.beginPath();
-        context.moveTo(lightX, lightY);
-        context.lineTo(width / 2, height * 0.72);
-        context.strokeStyle = `rgba(255,255,255,${0.42 * visibility})`;
-        context.lineWidth = 1;
-        context.stroke();
+        const strength = (1 - smoothstep(radius * 0.18, radius, distance)) * visibility;
+        const nudge = rippleOffset(point.x, point.y, now);
+        drawDot(point.x + nudge.x, point.y + nudge.y, spacing * (0.12 + strength * 0.14), strength * 0.7);
       }
 
       if (!reducedMotion) {
         for (const ripple of pointer.ripples) {
-          const progress = (now - ripple.started) / 950;
-          if (progress < 0 || progress >= 1) continue;
+          const progress = clamp((now - ripple.started) / 1000);
+          if (progress >= 1) continue;
+          const ringRadius = 10 + progress * 116;
           context.beginPath();
-          context.arc(ripple.x, ripple.y, 6 + progress * 120, 0, Math.PI * 2);
-          context.strokeStyle = `rgba(255,255,255,${(1 - progress) * 0.28})`;
+          context.arc(ripple.x, ripple.y, ringRadius, 0, Math.PI * 2);
+          context.strokeStyle = `rgba(255,255,255,${(1 - progress) * 0.22 * visibility})`;
           context.lineWidth = 1;
           context.stroke();
         }
       }
+
+      if (scene.kind === "mowet") {
+        const note = "Most answers are just noise.";
+        const noteX = clamp(lightX + 16, 8, width - 205);
+        const noteY = clamp(lightY + 24, 18, height - 28);
+        context.save();
+        context.font = "500 11px ui-monospace, SFMono-Regular, Menlo, monospace";
+        context.textAlign = "left";
+        context.textBaseline = "middle";
+        context.fillStyle = `rgba(255,255,255,${0.58 * visibility})`;
+        context.fillText(note, noteX, noteY, Math.min(198, width - 16));
+        context.restore();
+      }
+    };
+
+    const drawFragments = (scene: Scene, now: number, alpha: number) => {
+      const cardWidth = Math.min(260, width - 32);
+      const cardHeight = 32;
+      const small = width <= 430;
+      const placements = [
+        { x: 18, y: height * 0.12, phase: 0.2 },
+        { x: width - cardWidth - 18, y: height * 0.29, phase: 2.1 },
+        { x: (width - cardWidth) / 2, y: height * 0.78, phase: 4.3 },
+      ];
+      context.save();
+      context.globalAlpha = alpha;
+      for (let index = 0; index < scene.fragments.length; index++) {
+        const card = placements[index];
+        const driftX = reducedMotion ? 0 : Math.sin(now * 0.00022 + card.phase) * (small ? 2 : 4.5);
+        const driftY = reducedMotion ? 0 : Math.cos(now * 0.00018 + card.phase) * 2.2;
+        const nudge = rippleOffset(card.x + cardWidth / 2, card.y + cardHeight / 2, now);
+        const x = clamp(card.x + driftX + nudge.x, 8, Math.max(8, width - cardWidth - 8));
+        const y = card.y + driftY + nudge.y;
+        traceRoundedRect(context, x, y, cardWidth, cardHeight, 5);
+        context.fillStyle = "rgba(14,14,14,0.78)";
+        context.fill();
+        context.strokeStyle = "rgba(255,255,255,0.14)";
+        context.lineWidth = 1;
+        context.stroke();
+        context.fillStyle = "rgba(255,255,255,0.76)";
+        context.font = `${small ? 9 : 10}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+        context.textAlign = "left";
+        context.textBaseline = "middle";
+        context.fillText(scene.fragments[index], x + 11, y + cardHeight / 2, cardWidth - 22);
+      }
+      context.restore();
     };
 
     const drawSceneCopy = (scene: Scene, alpha: number) => {
       const centerX = width / 2;
-      const brandSize = width <= 520 ? 14 : 16;
-      const messageSize = width <= 520 ? 21 : Math.min(28, Math.max(23, width * 0.021));
-      const lines = width <= 520 ? scene.mobileMessage : [scene.message];
-      const lineHeight = messageSize * 1.34;
-      const firstLineY = height * 0.52 - ((lines.length - 1) * lineHeight) / 2;
+      const mobile = width <= 430;
+      const titleSize = mobile ? 25 : 31;
+      const descriptorSize = mobile ? 19 : Math.min(27, Math.max(23, width * 0.021));
+      const lines = mobile ? scene.mobileDescriptor : [scene.descriptor];
+      const lineHeight = descriptorSize * 1.3;
+      const firstLineY = height * 0.515 - ((lines.length - 1) * lineHeight) / 2;
       context.save();
       context.globalAlpha = alpha;
       context.textAlign = "center";
       context.textBaseline = "middle";
-      context.fillStyle = "rgba(255,255,255,0.72)";
-      context.font = `600 ${brandSize}px Inter, ui-sans-serif, system-ui, sans-serif`;
-      context.fillText(scene.brand.toUpperCase(), centerX, height * 0.43, width - 36);
-      context.fillStyle = "#fff";
-      context.font = `600 ${messageSize}px Inter, ui-sans-serif, system-ui, sans-serif`;
+      context.fillStyle = "#FFFFFF";
+      context.font = `650 ${titleSize}px Inter, ui-sans-serif, system-ui, sans-serif`;
+      context.fillText(scene.title, centerX, height * 0.425, width - 36);
+      context.font = `600 ${descriptorSize}px Inter, ui-sans-serif, system-ui, sans-serif`;
       lines.forEach((line, index) => context.fillText(line, centerX, firstLineY + index * lineHeight, width - 36));
+      context.fillStyle = "rgba(255,255,255,0.7)";
+      context.font = `${mobile ? 11 : 12}px Inter, ui-sans-serif, system-ui, sans-serif`;
+      context.fillText(scene.tagline, centerX, height * 0.64, width - 36);
       context.restore();
     };
 
-    const drawScene = (scene: Scene, sceneIndex: number, now: number, alpha: number, offsetX = 0) => {
+    const drawBendSwitchCue = (alpha: number) => {
+      const centerX = width / 2;
+      const routeY = height * 0.735;
+      const gap = Math.max(32, Math.min(58, width * 0.12));
+      const bendY = routeY - Math.min(15, height * 0.035);
+      context.save();
+      context.globalAlpha = alpha;
+      context.lineWidth = 1;
+      context.strokeStyle = "rgba(255,255,255,0.3)";
+      context.beginPath();
+      context.moveTo(width * 0.1, routeY);
+      context.lineTo(centerX - gap / 2, routeY);
+      context.moveTo(centerX + gap / 2, routeY);
+      context.lineTo(width * 0.9, routeY);
+      context.moveTo(centerX - gap / 2, routeY);
+      context.quadraticCurveTo(centerX, bendY, centerX + gap / 2, routeY);
+      context.stroke();
+      context.strokeStyle = "rgba(255,255,255,0.12)";
+      context.beginPath();
+      context.moveTo(centerX, routeY - 27);
+      context.lineTo(centerX, routeY + 27);
+      context.stroke();
+      context.restore();
+    };
+
+    const drawKnotCue = (alpha: number) => {
+      const centerX = width / 2;
+      const centerY = height * 0.735;
+      context.save();
+      context.globalAlpha = alpha;
+      context.lineWidth = 1;
+      context.strokeStyle = "rgba(255,255,255,0.28)";
+      context.beginPath();
+      context.moveTo(width * 0.12, centerY - 5);
+      context.bezierCurveTo(width * 0.3, centerY - 5, centerX - width * 0.08, centerY + 4, centerX, centerY);
+      context.stroke();
+      context.beginPath();
+      context.moveTo(width * 0.88, centerY + 5);
+      context.bezierCurveTo(width * 0.7, centerY + 5, centerX + width * 0.08, centerY - 4, centerX, centerY);
+      context.stroke();
+      drawDot(centerX, centerY, spacing * 0.24, 0.55);
+      context.restore();
+    };
+
+    const drawTicker = (now: number, alpha: number) => {
+      const baseline = height - 15;
+      context.save();
+      context.globalAlpha = alpha;
+      context.strokeStyle = "rgba(255,255,255,0.10)";
+      context.lineWidth = 1;
+      context.beginPath();
+      context.moveTo(0, height - 31);
+      context.lineTo(width, height - 31);
+      context.stroke();
+      context.fillStyle = "rgba(255,255,255,0.28)";
+      context.font = `${width <= 430 ? 9 : 10}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      const drift = reducedMotion ? 0 : Math.sin(now * 0.0001) * 10;
+      context.fillText(ticker, width / 2 + drift, baseline, width - 24);
+      context.restore();
+    };
+
+    const drawScene = (scene: Scene, now: number, alpha: number, offsetX = 0) => {
       context.save();
       context.translate(offsetX, 0);
-      drawAmbientTexture(scene, now, alpha);
-      drawSceneMotion(scene, now, alpha);
+      if (scene.kind === "bendswitch") drawBendSwitchCue(alpha);
+      if (scene.kind === "knot") drawKnotCue(alpha);
+      drawFragments(scene, now, alpha);
       drawSceneCopy(scene, alpha);
       context.restore();
-      if (sceneIndex === activeSceneRef.current && alpha > 0.5) drawPointerEffects(now, scene);
+      if (alpha > 0.5) drawPointerEffects(now, scene);
     };
 
     const startTransition = (step: 1 | -1, now: number) => {
       direction = step;
-      const base = phase === "transition" ? pendingScene : activeSceneRef.current;
+      const base = phase === "exit" ? pendingScene : activeSceneRef.current;
       pendingScene = (base + step + scenes.length) % scenes.length;
       if (reducedMotion) {
         phase = "hold";
@@ -315,7 +407,7 @@ export default function DotMatrixBoard() {
         setActiveScene(pendingScene);
         phaseStarted = now;
       } else {
-        phase = "transition";
+        phase = "exit";
         phaseStarted = now;
       }
     };
@@ -328,42 +420,42 @@ export default function DotMatrixBoard() {
       const fpsInterval = width <= 640 ? 1000 / 24 : 1000 / 30;
       if (!reducedMotion && now - lastFrame < fpsInterval) return;
       lastFrame = now;
-      time = now;
-      pointerRef.current.ripples = pointerRef.current.ripples.filter((ripple) => now - ripple.started < 950);
-
+      pointerRef.current.ripples = pointerRef.current.ripples.filter((ripple) => now - ripple.started < 1000);
       if (phaseStarted === 0) phaseStarted = now;
+
       if (!reducedMotion && phase === "hold" && now - phaseStarted >= holdDuration) startTransition(1, now);
-      if (phase === "transition" && (reducedMotion || now - phaseStarted >= transitionDuration)) {
+      if (phase === "exit" && (reducedMotion || now - phaseStarted >= exitDuration)) {
         activeSceneRef.current = pendingScene;
         setActiveScene(pendingScene);
+        phase = "enter";
+        phaseStarted = now;
+      }
+      if (phase === "enter" && (reducedMotion || now - phaseStarted >= enterDuration)) {
         phase = "hold";
         phaseStarted = now;
       }
 
       context.drawImage(baseCanvas, 0, 0, width, height);
-      if (phase === "transition" && !reducedMotion) {
-        const progress = clamp((now - phaseStarted) / transitionDuration);
-        const eased = smoothstep(0, 1, progress);
+      if (phase === "exit" && !reducedMotion) {
+        const progress = smoothstep(0, 1, (now - phaseStarted) / exitDuration);
         const outgoing = scenes[activeSceneRef.current];
-        const incoming = scenes[pendingScene];
-        drawScene(outgoing, activeSceneRef.current, now, 1 - eased, -direction * eased * width * 0.035);
-        drawScene(incoming, pendingScene, now, eased, direction * (1 - eased) * width * 0.035);
+        drawScene(outgoing, now, 1 - progress, -direction * progress * width * 0.012);
+      } else if (phase === "enter" && !reducedMotion) {
+        const progress = smoothstep(0, 1, (now - phaseStarted) / enterDuration);
+        const incoming = scenes[activeSceneRef.current];
+        drawScene(incoming, now, progress, direction * (1 - progress) * width * 0.012);
       } else {
-        const scene = scenes[activeSceneRef.current];
-        drawScene(scene, activeSceneRef.current, reducedMotion ? 0 : now, 1);
+        drawScene(scenes[activeSceneRef.current], reducedMotion ? 0 : now, 1);
       }
-      context.save();
-      context.fillStyle = "rgba(255,255,255,0.36)";
-      context.font = "500 10px Inter, ui-sans-serif, system-ui, sans-serif";
-      context.textAlign = "right";
-      context.textBaseline = "middle";
-      context.fillText("CLICK · SWIPE", width - 20, height - 20);
-      context.restore();
+      drawTicker(reducedMotion ? 0 : now, 1);
     };
 
     const readPointer = (event: PointerEvent) => {
       const rect = canvas.getBoundingClientRect();
-      return { x: clamp(event.clientX - rect.left, 0, rect.width), y: clamp(event.clientY - rect.top, 0, rect.height) };
+      return {
+        x: clamp(event.clientX - rect.left, 0, rect.width),
+        y: clamp(event.clientY - rect.top, 0, rect.height),
+      };
     };
     const requestStaticRedraw = () => {
       if (reducedMotion && !document.hidden && !frame) frame = window.requestAnimationFrame(draw);
@@ -372,7 +464,9 @@ export default function DotMatrixBoard() {
       if (document.hidden) {
         if (frame) window.cancelAnimationFrame(frame);
         frame = 0;
-      } else if (!frame) frame = window.requestAnimationFrame(draw);
+      } else if (!frame) {
+        frame = window.requestAnimationFrame(draw);
+      }
     };
     const handlePointerMove = (event: PointerEvent) => {
       const position = readPointer(event);
@@ -394,7 +488,7 @@ export default function DotMatrixBoard() {
       try {
         canvas.setPointerCapture(event.pointerId);
       } catch {
-        // Pointer capture is optional; the gesture can still finish normally.
+        // The gesture can still complete when pointer capture is unavailable.
       }
       requestStaticRedraw();
     };
@@ -455,7 +549,7 @@ export default function DotMatrixBoard() {
     return () => {
       observer.disconnect();
       document.removeEventListener("visibilitychange", handleVisibilityChange);
-      window.cancelAnimationFrame(frame);
+      if (frame) window.cancelAnimationFrame(frame);
       canvas.removeEventListener("pointermove", handlePointerMove);
       canvas.removeEventListener("pointerenter", handlePointerMove);
       canvas.removeEventListener("pointerdown", handlePointerDown);
@@ -471,11 +565,11 @@ export default function DotMatrixBoard() {
     <canvas
       ref={canvasRef}
       className="dot-matrix-board"
-      role="button"
+      role="img"
       tabIndex={0}
-      aria-label={`${scene.brand}. ${scene.message} Click or press Enter to view the next scene. Swipe horizontally to move between scenes.`}
+      aria-label={`${scene.title} ${scene.descriptor} ${scene.tagline} Interactive canvas: use arrow keys, click, or swipe to change scenes.`}
     >
-      {scene.brand} — {scene.message}
+      {scene.title} {scene.descriptor} {scene.tagline}
     </canvas>
   );
 }
