@@ -3,9 +3,10 @@ import { useEffect, useRef, useState } from "react";
 type Scene = {
   kind: "mowet" | "bendswitch" | "knot";
   title: string;
+  descriptor: string;
+  mobileDescriptorLines: [string, string];
   tagline: string;
   mobileTagline: [string, string];
-  motif: "network" | "spark" | "packets";
 };
 type Phase = "hold" | "exit" | "enter";
 type Point = {
@@ -28,12 +29,12 @@ type PointerInteraction = {
 };
 
 const scenes: Scene[] = [
-  { kind: "mowet", title: "Mowet.", tagline: "Built to reason, not just reply.", mobileTagline: ["Built to reason,", "not just reply."], motif: "spark" },
-  { kind: "bendswitch", title: "BendSwitch.", tagline: "When the path blocks, the network bends.", mobileTagline: ["When the path blocks,", "the network bends."], motif: "packets" },
-  { kind: "knot", title: "Knot.s", tagline: "Intelligence needs a path to travel.", mobileTagline: ["Intelligence needs a", "path to travel."], motif: "network" },
+  { kind: "mowet", title: "Mowet.", descriptor: "AI that finds signal in deep research.", mobileDescriptorLines: ["Finds signal", "in deep research."], tagline: "Built to reason, not just reply.", mobileTagline: ["Built to reason,", "not just reply."] },
+  { kind: "bendswitch", title: "BendSwitch.", descriptor: "Keeps data moving around network blocks.", mobileDescriptorLines: ["Routes around", "network blocks."], tagline: "When the path blocks, the network bends.", mobileTagline: ["When the path blocks,", "the network bends."] },
+  { kind: "knot", title: "Knot.s", descriptor: "Connects AI reasoning to open networks.", mobileDescriptorLines: ["Connects AI", "to open networks."], tagline: "Intelligence needs a path to travel.", mobileTagline: ["Intelligence needs a", "path to travel."] },
 ];
 
-const tickerText = "IN THE WORKS   ·   REASONING AI SYSTEMS   ·   ZERO-OVERHEAD NETWORK ROUTING   ·   INDEPENDENT RESEARCH LAB   ·   OPEN CONNECTIVITY ARCHITECTURE   ·   ";
+const tickerText = "REASONING AI   ·   DEEP RESEARCH   ·   OPEN NETWORK ROUTING   ·   ";
 const displayDuration = 5600;
 const exitDuration = 1050;
 const enterDuration = 1250;
@@ -80,7 +81,7 @@ function makeTextMask(width: number, height: number, scene: Scene) {
   return ctx.getImageData(0, 0, mask.width, mask.height).data;
 }
 
-function makeSingleLineMask(width: number, height: number, text: string) {
+function makeSingleLineMask(width: number, height: number, text: string, y = 0.51) {
   const mask = document.createElement("canvas");
   mask.width = Math.max(1, Math.ceil(width));
   mask.height = Math.max(1, Math.ceil(height));
@@ -91,7 +92,28 @@ function makeSingleLineMask(width: number, height: number, text: string) {
   ctx.font = `600 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(text, width / 2, height * 0.51, width - 32);
+  ctx.fillText(text, width / 2, height * y, width - 32);
+  return ctx.getImageData(0, 0, mask.width, mask.height).data;
+}
+
+function makeDescriptorMask(width: number, height: number, scene: Scene) {
+  const mask = document.createElement("canvas");
+  mask.width = Math.max(1, Math.ceil(width));
+  mask.height = Math.max(1, Math.ceil(height));
+  const ctx = mask.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return null;
+  const lines = width <= 520 ? scene.mobileDescriptorLines : [scene.descriptor];
+  const longestLine = Math.max(...lines.map((line) => line.length));
+  const fontSize = width <= 520
+    ? Math.min(28, Math.max(23, (width - 36) / (longestLine * 0.62)))
+    : Math.min(34, Math.max(21, (width - 44) / (scene.descriptor.length * 0.62)));
+  const lineHeight = fontSize * 1.45;
+  const firstLineY = height * 0.28 - ((lines.length - 1) * lineHeight) / 2;
+  ctx.fillStyle = "#fff";
+  ctx.font = `700 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  lines.forEach((line, index) => ctx.fillText(line, width / 2, firstLineY + index * lineHeight, width - 36));
   return ctx.getImageData(0, 0, mask.width, mask.height).data;
 }
 
@@ -121,12 +143,10 @@ export default function DotMatrixBoard() {
     let height = 0;
     let dpr = 1;
     let spacing = 7;
-    let columns = 0;
     let points: Point[] = [];
-    let rows: number[][] = [];
-    let packetPoints: Array<{ index: number; lane: number }> = [];
     let glyphIndices: number[] = [];
     let glyphFlags = new Uint8Array(0);
+    let descriptorFlags = new Uint8Array(0);
     let noiseFlags = new Uint8Array(0);
     let digits = new Uint8Array(0);
     let digitSprites: HTMLCanvasElement[] = [];
@@ -152,12 +172,15 @@ export default function DotMatrixBoard() {
       const mask = makeTextMask(width, height, scenes[sceneIndex]);
       glyphIndices = [];
       glyphFlags = new Uint8Array(points.length);
+      descriptorFlags = new Uint8Array(points.length);
       noiseFlags = new Uint8Array(points.length);
       if (!mask) return;
+      const descriptorMask = makeDescriptorMask(width, height, scenes[sceneIndex]);
       const noiseMask = scenes[sceneIndex].kind === "mowet" ? makeSingleLineMask(width, height, "Most answers are just noise.") : null;
       for (let index = 0; index < points.length; index++) {
         const point = points[index];
         const alphaIndex = point.maskIndex * 4 + 3;
+        if (descriptorMask && descriptorMask[alphaIndex] > 80 && point.y < height - 82) descriptorFlags[index] = 1;
         if (mask[alphaIndex] > 90 && point.y < height - 82) {
           glyphIndices.push(index);
           glyphFlags[index] = 1;
@@ -200,18 +223,14 @@ export default function DotMatrixBoard() {
       spacing = Math.max(5, Math.min(7.5, width / 62));
 
       points = [];
-      rows = [];
-      columns = 0;
       const centerX = width / 2;
       const centerY = height * 0.47;
       const radius = Math.hypot(width / 2, height / 2);
       for (let y = spacing / 2, rowIndex = 0; y < height; y += spacing, rowIndex++) {
-        const row: number[] = [];
         for (let x = spacing / 2, columnIndex = 0; x < width; x += spacing, columnIndex++) {
           const index = points.length;
           const dx = x - centerX;
           const dy = y - centerY;
-          row.push(index);
           points.push({
             x,
             y,
@@ -222,8 +241,6 @@ export default function DotMatrixBoard() {
             column: columnIndex,
           });
         }
-        columns = Math.max(columns, row.length);
-        rows.push(row);
       }
 
       digits = new Uint8Array(points.length);
@@ -251,31 +268,16 @@ export default function DotMatrixBoard() {
         }
       }
 
-      const lanePositions = [0.16, 0.29, 0.42, 0.62, 0.75, 0.87].map((fraction) => height * fraction);
-      packetPoints = [];
-      points.forEach((point, index) => {
-        let nearestLane = 0;
-        let nearestDistance = Number.POSITIVE_INFINITY;
-        lanePositions.forEach((laneY, lane) => {
-          const distance = Math.abs(point.y - laneY);
-          if (distance < nearestDistance) {
-            nearestDistance = distance;
-            nearestLane = lane;
-          }
-        });
-        if (nearestDistance <= spacing * 0.72) packetPoints.push({ index, lane: nearestLane });
-      });
-
       tickerMaskCanvas = document.createElement("canvas");
       const measureContext = tickerMaskCanvas.getContext("2d");
       if (measureContext) {
-        measureContext.font = "600 14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+        measureContext.font = "600 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
         tickerWidth = Math.ceil(measureContext.measureText(tickerText).width + 36);
         tickerMaskCanvas.width = tickerWidth;
         tickerMaskCanvas.height = 32;
         const tickerContext = tickerMaskCanvas.getContext("2d");
         if (tickerContext) {
-          tickerContext.font = "600 14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+          tickerContext.font = "600 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
           tickerContext.textBaseline = "middle";
           tickerContext.fillStyle = "#fff";
           tickerContext.fillText(tickerText, 8, 16);
@@ -326,75 +328,6 @@ export default function DotMatrixBoard() {
       context.globalAlpha = 1;
     };
 
-    const drawNetworkMotif = (time: number, opacity: number) => {
-      if (opacity <= 0.01) return;
-      const centerX = width / 2;
-      const titleY = height * 0.45;
-      const breath = 0.5 + 0.5 * Math.sin(time * 0.0022);
-      context.beginPath();
-      for (let rowIndex = 0; rowIndex < rows.length; rowIndex++) {
-        const row = rows[rowIndex];
-        for (let columnIndex = 0; columnIndex < row.length; columnIndex++) {
-          const index = row[columnIndex];
-          const point = points[index];
-          const dx = Math.abs(point.x - centerX);
-          const dy = Math.abs(point.y - titleY);
-          if (dx < width * 0.18 || dx > width * 0.43 || dy > height * 0.2) continue;
-          const pulse = 0.5 + 0.5 * Math.sin(time * 0.003 + point.x * 0.018 + point.y * 0.025);
-          if (pulse < 0.55) continue;
-          const right = row[columnIndex + 1];
-          if (right !== undefined) {
-            context.moveTo(point.x, point.y);
-            context.lineTo(points[right].x, points[right].y);
-          }
-          const below = rows[rowIndex + 1]?.[columnIndex];
-          if (below !== undefined && pulse > 0.76) {
-            context.moveTo(point.x, point.y);
-            context.lineTo(points[below].x, points[below].y);
-          }
-        }
-      }
-      context.strokeStyle = `rgba(255,255,255,${(0.08 + breath * 0.12) * opacity})`;
-      context.lineWidth = 0.75;
-      context.stroke();
-    };
-
-    const drawSparkMotif = (time: number, opacity: number) => {
-      if (opacity <= 0.01) return;
-      const originX = width / 2;
-      const originY = height * 0.285;
-      const maxRadius = Math.min(width * 0.38, height * 0.24);
-      const cycle = Math.max(60, maxRadius);
-      const firstRadius = ((time * 0.075) % cycle);
-      const secondRadius = (firstRadius + cycle * 0.5) % cycle;
-      for (const point of points) {
-        if (point.y > height * 0.45 || Math.abs(point.x - originX) > width * 0.4) continue;
-        const distance = Math.hypot(point.x - originX, point.y - originY);
-        const firstWave = Math.max(0, 1 - Math.abs(distance - firstRadius) / Math.max(5, spacing * 1.5));
-        const secondWave = Math.max(0, 1 - Math.abs(distance - secondRadius) / Math.max(5, spacing * 1.15)) * 0.62;
-        const pulse = Math.max(firstWave, secondWave);
-        if (pulse > 0.05) drawDot(point, Math.max(1.1, spacing * 0.19), "#fff", pulse * opacity * 0.82);
-      }
-      drawDot({ x: originX, y: originY } as Point, Math.max(2, spacing * 0.36), "#fff", opacity * 0.92);
-    };
-
-    const drawPacketMotif = (time: number, opacity: number) => {
-      if (opacity <= 0.01) return;
-      const laneCount = 6;
-      const trailLength = Math.max(44, width * 0.12);
-      const speed = Math.max(0.42, width * 0.0012);
-      for (const packet of packetPoints) {
-        const point = points[packet.index];
-        const headX = ((time * speed + packet.lane * (width / laneCount)) % (width + trailLength * 2)) - trailLength;
-        const behindHead = headX - point.x;
-        if (behindHead < -spacing || behindHead > trailLength) continue;
-        const trail = clamp(1 - Math.max(0, behindHead) / trailLength);
-        const headGlow = Math.max(0, 1 - Math.abs(behindHead) / (spacing * 1.8));
-        const strength = Math.max(trail * 0.45, headGlow);
-        drawDot(point, Math.max(1.1, spacing * (0.16 + strength * 0.11)), "#fff", strength * opacity * 0.9);
-      }
-    };
-
     const drawTicker = (time: number, staticMode: boolean) => {
       if (!tickerMaskData) return;
       const tickerY = height - 42;
@@ -406,10 +339,10 @@ export default function DotMatrixBoard() {
         const maskX = ((point.x - offset) % tickerWidth + tickerWidth) % tickerWidth;
         const alphaIndex = (maskY * tickerWidth + Math.floor(maskX)) * 4 + 3;
         if (tickerMaskData[alphaIndex] > 90) {
-          drawDot(point, Math.max(1.15, spacing * 0.19), "#f5f5f5", 0.94);
+          drawDot(point, Math.max(1.05, spacing * 0.16), "#f5f5f5", 0.58);
         }
       }
-      context.strokeStyle = "rgba(255,255,255,0.26)";
+      context.strokeStyle = "rgba(255,255,255,0.14)";
       context.lineWidth = 1;
       context.beginPath();
       context.moveTo(0, tickerY - 24);
@@ -438,82 +371,26 @@ export default function DotMatrixBoard() {
       const centerX = lightInitialized ? lightX : pointer.x;
       const centerY = lightInitialized ? lightY : pointer.y;
       const radius = Math.min(250, Math.max(105, Math.max(width, height) * 0.29));
+      const sceneKind = scenes[activeSceneRef.current].kind;
       context.save();
       context.beginPath();
       context.arc(centerX, centerY, radius, 0, Math.PI * 2);
       context.clip();
-      context.lineWidth = 0.8;
-      context.strokeStyle = `rgba(238,242,248,${0.12 + reveal * 0.43})`;
-      context.fillStyle = `rgba(245,247,250,${0.28 + reveal * 0.42})`;
-
-      if (scenes[activeSceneRef.current].motif === "network") {
-        context.beginPath();
-        for (let rowIndex = 0; rowIndex < rows.length; rowIndex++) {
-          const row = rows[rowIndex];
-          for (let columnIndex = 0; columnIndex < row.length; columnIndex++) {
-            const point = points[row[columnIndex]];
-            if (Math.hypot(point.x - centerX, point.y - centerY) > radius) continue;
-            if ((rowIndex + columnIndex) % 2 === 0 && row[columnIndex + 1] !== undefined) {
-              context.moveTo(point.x, point.y);
-              context.lineTo(points[row[columnIndex + 1]].x, points[row[columnIndex + 1]].y);
-            }
-            const below = rows[rowIndex + 1]?.[columnIndex];
-            if (below !== undefined && (rowIndex + columnIndex) % 3 === 0) {
-              context.moveTo(point.x, point.y);
-              context.lineTo(points[below].x, points[below].y);
-            }
-          }
-        }
-        context.stroke();
-        for (let index = 0; index < points.length; index += 9) {
-          const point = points[index];
-          if (Math.hypot(point.x - centerX, point.y - centerY) > radius) continue;
-          context.beginPath();
-          context.arc(point.x, point.y, 1.2, 0, Math.PI * 2);
-          context.fill();
-        }
-      } else if (scenes[activeSceneRef.current].motif === "spark") {
-        const pulse = reducedMotion ? 0 : Math.sin(now * 0.002) * 0.025;
-        context.beginPath();
-        for (let ring = 1; ring <= 4; ring++) {
-          const ringRadius = radius * (ring / 4 + pulse);
-          context.moveTo(centerX + ringRadius, centerY);
-          context.arc(centerX, centerY, ringRadius, 0, Math.PI * 2);
-        }
-        context.stroke();
-        context.beginPath();
-        for (let ray = 0; ray < 24; ray++) {
-          const angle = ray * Math.PI / 12;
-          const inner = radius * (0.14 + (ray % 3) * 0.035);
-          context.moveTo(centerX + Math.cos(angle) * inner, centerY + Math.sin(angle) * inner);
-          context.lineTo(centerX + Math.cos(angle) * radius, centerY + Math.sin(angle) * radius);
-        }
-        context.stroke();
+      context.lineWidth = 1;
+      context.strokeStyle = `rgba(238,242,248,${0.18 + reveal * 0.46})`;
+      context.beginPath();
+      if (sceneKind === "mowet") {
+        context.arc(centerX, centerY, Math.min(radius * 0.55, 72), 0, Math.PI * 2);
+      } else if (sceneKind === "bendswitch") {
+        const barrierX = width / 2;
+        const routeY = clamp(pointer.y || height * 0.48, height * 0.22, height * 0.74);
+        context.moveTo(barrierX - radius * 0.78, routeY + 16);
+        context.quadraticCurveTo(barrierX, routeY - 24, barrierX + radius * 0.78, routeY + 16);
       } else {
-        const step = spacing * 4;
-        context.beginPath();
-        for (let offset = -radius; offset <= radius; offset += step) {
-          const y = centerY + offset;
-          const x = centerX + offset;
-          context.moveTo(centerX - radius, y);
-          context.lineTo(centerX + radius, y);
-          context.moveTo(x, centerY - radius);
-          context.lineTo(x, centerY + radius);
-          context.moveTo(centerX - radius, y + step * 0.48);
-          context.lineTo(centerX - radius * 0.28, y + step * 0.48);
-          context.lineTo(centerX, y);
-          context.lineTo(centerX + radius, y);
-        }
-        context.stroke();
-        for (let x = centerX - radius; x <= centerX + radius; x += step) {
-          for (let y = centerY - radius; y <= centerY + radius; y += step) {
-            if (Math.hypot(x - centerX, y - centerY) > radius) continue;
-            context.beginPath();
-            context.arc(x, y, 1.35, 0, Math.PI * 2);
-            context.fill();
-          }
-        }
+        context.moveTo(centerX, centerY);
+        context.lineTo(width / 2, height * 0.46);
       }
+      context.stroke();
       context.restore();
     };
 
@@ -576,7 +453,7 @@ export default function DotMatrixBoard() {
         const distance = Math.hypot(point.x - lightX, point.y - lightY);
         const inSpot = pointerVisibility(drawTime) * (1 - smoothstep(spotRadius * 0.45, spotRadius, distance));
         const alpha = opacity * (onlyInLight ? inSpot : 1);
-        if (alpha > 0.025) drawDot(point, Math.max(1.7, spacing * 0.31), "#FFFFFF", alpha);
+        if (alpha > 0.025) drawDot(point, Math.max(2.1, spacing * 0.43), "#FFFFFF", alpha);
       }
     };
 
@@ -618,14 +495,15 @@ export default function DotMatrixBoard() {
       if (resolve > 0.58) drawStoryMask(glyphFlags, smoothstep(0.58, 0.82, resolve));
       if (resolve > 0.72) {
         const sparkAlpha = smoothstep(0.72, 0.91, resolve);
-        const sparkRadius = Math.min(46, spacing * 7);
-        const spark = context.createRadialGradient(cx, cy, 0, cx, cy, sparkRadius);
+        const sparkY = height * 0.53;
+        const sparkRadius = Math.min(28, spacing * 4);
+        const spark = context.createRadialGradient(cx, sparkY, 0, cx, sparkY, sparkRadius);
         spark.addColorStop(0, `rgba(255,255,255,${sparkAlpha * 0.48})`);
         spark.addColorStop(0.2, `rgba(255,255,255,${sparkAlpha * 0.22})`);
         spark.addColorStop(0.6, `rgba(255,255,255,${sparkAlpha * 0.035})`);
         spark.addColorStop(1, "rgba(255,255,255,0)");
         context.fillStyle = spark;
-        context.fillRect(cx - sparkRadius, cy - sparkRadius, sparkRadius * 2, sparkRadius * 2);
+        context.fillRect(cx - sparkRadius, sparkY - sparkRadius, sparkRadius * 2, sparkRadius * 2);
       }
     };
 
@@ -634,11 +512,13 @@ export default function DotMatrixBoard() {
       const centerY = height * 0.48;
       const pointer = interactionRef.current;
       const barrierWidth = Math.max(24, spacing * 4);
-      const bridgeOpen = pointer.active && Math.abs(pointer.x - centerX) < Math.max(90, width * 0.2);
-      if (bridgeOpen) bendRouteOpened = true;
+      const pointerBridge = pointer.active && Math.abs(pointer.x - centerX) < Math.max(90, width * 0.2);
+      const bridgeProgress = reducedMotion ? 1 : Math.max(pointerBridge ? 1 : 0, smoothstep(1150, 1950, elapsed));
+      const bridgeOpen = bridgeProgress > 0.02;
+      if (bridgeProgress > 0.82) bendRouteOpened = true;
       const routeY = clamp(pointer.y || centerY, height * 0.22, height * 0.74);
 
-      for (let lane = -3; lane <= 3; lane++) {
+      for (let lane = -1; lane <= 1; lane++) {
         const y = centerY + lane * spacing * 4;
         context.beginPath();
         context.moveTo(0, y);
@@ -657,7 +537,7 @@ export default function DotMatrixBoard() {
           context.bezierCurveTo(centerX - barrierWidth * 2, y, centerX - barrierWidth * 2, bendY, centerX, bendY);
           context.bezierCurveTo(centerX + barrierWidth * 2, bendY, centerX + barrierWidth * 2, y, centerX + barrierWidth / 2, y);
           context.lineTo(width, y);
-          context.strokeStyle = `rgba(245,248,255,${pointer.pressing ? 0.74 : 0.42})`;
+          context.strokeStyle = `rgba(245,248,255,${(pointer.pressing ? 0.74 : 0.42) * bridgeProgress})`;
           context.lineWidth = 1.2;
           context.stroke();
           for (let packet = 0; packet < 4; packet++) {
@@ -687,38 +567,40 @@ export default function DotMatrixBoard() {
       if (bendRouteOpened && (elapsed > 900 || pointer.active)) drawStoryMask(glyphFlags, pointer.active ? 1 : 0.88);
     };
 
-    const drawKnotStory = (now: number) => {
+    const drawKnotStory = (now: number, elapsed: number) => {
       const centerX = width / 2;
       const centerY = height * 0.46;
       const pointer = interactionRef.current;
+      const centerTouch = pointer.active && Math.abs(pointer.x - centerX) < width * 0.18;
+      const converge = reducedMotion ? 1 : centerTouch ? (pointer.pressing ? 1 : 0.82) : smoothstep(1450, 2450, elapsed);
       for (let index = 0; index < points.length; index++) {
         const point = points[index];
         const left = point.x < centerX;
         if (left) {
-          const waveY = centerY + Math.sin(point.x * 0.035 - now * 0.003 + point.y * 0.012) * height * 0.09;
+          const waveY = centerY + Math.sin(point.x * 0.035 - now * 0.003 + point.y * 0.012) * height * 0.09 * (1 - converge);
           const distance = Math.abs(point.y - waveY);
-          if (distance < spacing * 1.35) drawDot(point, spacing * 0.2, "#E9E9E9", 0.36 + (1 - distance / (spacing * 1.35)) * 0.48);
+          if (distance < spacing * 1.15) {
+            const flowX = point.x + (centerX - point.x) * converge * 0.64;
+            const flowY = waveY + (centerY - waveY) * converge;
+            drawDot({ ...point, x: flowX, y: flowY }, spacing * 0.2, "#E9E9E9", 0.3 + (1 - distance / (spacing * 1.15)) * 0.48);
+          }
         } else {
-          const pulse = 0.5 + 0.5 * Math.sin(now * 0.002 + point.row * 0.31 + point.column * 0.23);
-          if (pulse > 0.74) drawDot(point, spacing * 0.19, "#F4F4F4", (pulse - 0.7) * 1.1);
-          const right = point.column + 1;
-          const next = points[index + 1];
-          if (next && next.row === point.row && right % 5 === 0 && pulse > 0.68) {
-            context.beginPath();
-            context.moveTo(point.x, point.y);
-            context.lineTo(next.x, next.y);
-            context.strokeStyle = "rgba(255,255,255,0.08)";
-            context.stroke();
+          const progress = clamp((point.x - centerX) / (width * 0.44));
+          const lane = point.row % 3 - 1;
+          const routeY = centerY + lane * spacing * 3 * (1 - progress) * (1 - converge);
+          const routeDistance = Math.abs(point.y - routeY);
+          if (routeDistance < spacing * 0.52) {
+            const flowX = point.x - (point.x - centerX) * converge * 0.64;
+            drawDot({ ...point, x: flowX, y: routeY }, spacing * 0.2, "#F4F4F4", 0.42 + (1 - progress) * 0.36);
           }
         }
       }
-      const centerTouch = pointer.active && Math.abs(pointer.x - centerX) < width * 0.18;
-      if (centerTouch) {
-        const settle = pointer.pressing ? 1 : 0.78;
+      if (converge > 0.04) {
+        const settle = centerTouch ? (pointer.pressing ? 1 : 0.82) : converge;
         for (const index of glyphIndices) {
           const point = points[index];
           if (point.x < centerX - width * 0.15 || point.x > centerX + width * 0.15) continue;
-          drawDot(point, Math.max(1.7, spacing * 0.31), "#FFFFFF", settle);
+          drawDot(point, Math.max(2.1, spacing * 0.43), "#FFFFFF", settle);
         }
         context.beginPath();
         for (let side = -1; side <= 1; side += 2) {
@@ -737,13 +619,14 @@ export default function DotMatrixBoard() {
       const elapsed = Math.max(0, now - storyStarted);
       if (active.kind === "mowet") drawMowetStory(now, elapsed);
       else if (active.kind === "bendswitch") drawBendSwitchStory(now, elapsed);
-      else drawKnotStory(now);
+      else drawKnotStory(now, elapsed);
+      drawStoryMask(descriptorFlags, 1);
     };
 
     const drawHoldText = () => {
       for (const index of glyphIndices) {
         const point = points[index];
-        drawDot(point, Math.max(1.7, spacing * 0.31), "#FFFFFF");
+        drawDot(point, Math.max(2.1, spacing * 0.43), "#FFFFFF");
       }
     };
 
@@ -754,7 +637,7 @@ export default function DotMatrixBoard() {
         if (glyphFlags[index]) {
           const meltStart = point.distance * 0.34 + point.noise * 0.12;
           if (progress <= meltStart) {
-            drawDot(point, Math.max(1.7, spacing * 0.31), "#FFFFFF");
+            drawDot(point, Math.max(2.1, spacing * 0.43), "#FFFFFF");
           } else {
             drawDigit(point, index, clamp((1 - progress) * 1.45));
           }
@@ -837,10 +720,10 @@ export default function DotMatrixBoard() {
       const active = scenes[activeSceneRef.current];
       const motionTime = reducedMotion ? 0 : now;
       if (phase === "exit") {
-        const motifOpacity = 1 - phaseProgress;
-        if (active.motif === "network") drawNetworkMotif(motionTime, motifOpacity);
-        if (active.motif === "spark") drawSparkMotif(motionTime, motifOpacity);
-        if (active.motif === "packets") drawPacketMotif(motionTime, motifOpacity);
+        context.save();
+        context.globalAlpha = 1 - phaseProgress;
+        drawStory(motionTime);
+        context.restore();
         drawExitText(phaseProgress);
       } else {
         drawStory(motionTime);
@@ -946,9 +829,9 @@ export default function DotMatrixBoard() {
       ref={canvasRef}
       className="dot-matrix-board"
       role="img"
-      aria-label={`${scene.title}. ${scene.tagline}. Dot-matrix advertisement, changing about every eight seconds through a wave-like digit dissolve. Move a mouse or touch the panel to reveal a soft light; press to reveal animated geometric lines and a ripple.`}
+      aria-label={`${scene.title}. ${scene.descriptor} ${scene.tagline}. Dot-matrix advertisement, changing about every eight seconds through a wave-like digit dissolve. Move a mouse or touch the panel to reveal a soft light; press to reveal a subtle scene-specific line and ripple.`}
     >
-      {scene.title} — {scene.tagline}
+      {scene.title} — {scene.descriptor} {scene.tagline}
     </canvas>
   );
 }
