@@ -34,9 +34,9 @@ const scenes: Scene[] = [
 ];
 
 const tickerText = "IN THE WORKS   ·   REASONING AI SYSTEMS   ·   ZERO-OVERHEAD NETWORK ROUTING   ·   INDEPENDENT RESEARCH LAB   ·   OPEN CONNECTIVITY ARCHITECTURE   ·   ";
-const displayDuration = 10000;
-const exitDuration = 1350;
-const enterDuration = 1850;
+const displayDuration = 5600;
+const exitDuration = 1050;
+const enterDuration = 1250;
 
 function clamp(value: number, min = 0, max = 1) {
   return Math.max(min, Math.min(max, value));
@@ -191,7 +191,7 @@ export default function DotMatrixBoard() {
       if (!rect.width || !rect.height) return;
       width = rect.width;
       height = rect.height;
-      dpr = Math.max(1, window.devicePixelRatio || 1);
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       canvas.style.width = `${width}px`;
@@ -246,7 +246,7 @@ export default function DotMatrixBoard() {
         for (const point of points) {
           baseContext.beginPath();
           baseContext.arc(point.x, point.y, Math.max(0.9, spacing * 0.105), 0, Math.PI * 2);
-          baseContext.fillStyle = `rgba(220,220,220,${0.2 + (1 - point.distance) * 0.16})`;
+          baseContext.fillStyle = "rgba(255,255,255,0.12)";
           baseContext.fill();
         }
       }
@@ -576,7 +576,7 @@ export default function DotMatrixBoard() {
         const distance = Math.hypot(point.x - lightX, point.y - lightY);
         const inSpot = pointerVisibility(drawTime) * (1 - smoothstep(spotRadius * 0.45, spotRadius, distance));
         const alpha = opacity * (onlyInLight ? inSpot : 1);
-        if (alpha > 0.025) drawDot(point, Math.max(1.35, spacing * 0.245), "#FFFFFF", alpha);
+        if (alpha > 0.025) drawDot(point, Math.max(1.7, spacing * 0.31), "#FFFFFF", alpha);
       }
     };
 
@@ -587,6 +587,9 @@ export default function DotMatrixBoard() {
       const lightRadius = Math.min(285, Math.max(120, Math.max(width, height) * 0.34));
       const reveal = pointerVisibility(now);
       const resolve = smoothstep(displayDuration * 0.68, displayDuration * 0.9, elapsed);
+      const maxScanRadius = Math.hypot(width / 2, height / 2);
+      const scanRadius = (now * 0.055) % (maxScanRadius + spacing * 5);
+      const scanBand = Math.max(12, spacing * 3.5);
 
       for (let index = 0; index < points.length; index++) {
         const point = points[index];
@@ -598,23 +601,31 @@ export default function DotMatrixBoard() {
         const y = point.y + scatterY * (1 - pull) + (cy - point.y) * pull * 0.86;
         const lightDistance = Math.hypot(point.x - lightX, point.y - lightY);
         const settled = pointer.active && reveal > 0 && lightDistance < lightRadius * 0.78;
-        const chaos = 0.25 + point.noise * 0.48;
-        const dotAlpha = settled ? 0.62 : chaos * (1 - pull * 0.45);
-        const radius = settled ? spacing * 0.19 : spacing * (0.12 + point.noise * 0.12);
+        const chaos = 0.12 + point.noise * 0.08;
+        const dotAlpha = settled ? 0.74 : chaos * (1 - pull * 0.35);
+        const radius = settled ? spacing * 0.2 : spacing * (0.1 + point.noise * 0.06);
         drawDot({ ...point, x: settled ? point.x : x, y: settled ? point.y : y }, radius, settled ? "#FFFFFF" : "#C7C7C7", dotAlpha);
-        if (!settled && point.noise > 0.79 && index % 3 === 0) drawDigit({ ...point, x, y }, index, 0.25 * (1 - pull));
-        if (resolve > 0.88 && point.distance < 0.07) drawDot(point, spacing * 0.34 * (1 - resolve * 0.18), "#FFFFFF", resolve);
+        const distanceFromCenter = Math.hypot(point.x - cx, point.y - cy);
+        const scanStrength = Math.max(0, 1 - Math.abs(distanceFromCenter - scanRadius) / scanBand);
+        const pointerStrength = pointer.active ? Math.max(0, 1 - lightDistance / (lightRadius * 0.58)) : 0;
+        if (!settled && point.noise > 0.94 && (scanStrength > 0 || pointerStrength > 0)) {
+          drawDigit({ ...point, x, y }, index, Math.max(scanStrength * 0.14, pointerStrength * 0.1) * (1 - pull));
+        }
+        if (resolve > 0.88 && point.distance < 0.07) drawDot(point, spacing * 0.25 * (1 - resolve * 0.12), "#FFFFFF", resolve * 0.82);
       }
 
       if (pointer.active && reveal > 0.02) drawStoryMask(noiseFlags, 1, true);
       if (resolve > 0.58) drawStoryMask(glyphFlags, smoothstep(0.58, 0.82, resolve));
       if (resolve > 0.72) {
         const sparkAlpha = smoothstep(0.72, 0.91, resolve);
-        const spark = context.createRadialGradient(cx, cy, 0, cx, cy, 34);
-        spark.addColorStop(0, `rgba(255,255,255,${sparkAlpha * 0.95})`);
+        const sparkRadius = Math.min(46, spacing * 7);
+        const spark = context.createRadialGradient(cx, cy, 0, cx, cy, sparkRadius);
+        spark.addColorStop(0, `rgba(255,255,255,${sparkAlpha * 0.48})`);
+        spark.addColorStop(0.2, `rgba(255,255,255,${sparkAlpha * 0.22})`);
+        spark.addColorStop(0.6, `rgba(255,255,255,${sparkAlpha * 0.035})`);
         spark.addColorStop(1, "rgba(255,255,255,0)");
         context.fillStyle = spark;
-        context.fillRect(cx - 34, cy - 34, 68, 68);
+        context.fillRect(cx - sparkRadius, cy - sparkRadius, sparkRadius * 2, sparkRadius * 2);
       }
     };
 
@@ -707,7 +718,7 @@ export default function DotMatrixBoard() {
         for (const index of glyphIndices) {
           const point = points[index];
           if (point.x < centerX - width * 0.15 || point.x > centerX + width * 0.15) continue;
-          drawDot(point, Math.max(1.45, spacing * 0.27), "#FFFFFF", settle);
+          drawDot(point, Math.max(1.7, spacing * 0.31), "#FFFFFF", settle);
         }
         context.beginPath();
         for (let side = -1; side <= 1; side += 2) {
@@ -732,7 +743,7 @@ export default function DotMatrixBoard() {
     const drawHoldText = () => {
       for (const index of glyphIndices) {
         const point = points[index];
-        drawDot(point, Math.max(1.35, spacing * 0.245), "#FFFFFF");
+        drawDot(point, Math.max(1.7, spacing * 0.31), "#FFFFFF");
       }
     };
 
@@ -741,9 +752,9 @@ export default function DotMatrixBoard() {
         const point = points[index];
         if (point.y >= height - 64) continue;
         if (glyphFlags[index]) {
-          const meltStart = point.noise * 0.42;
+          const meltStart = point.distance * 0.34 + point.noise * 0.12;
           if (progress <= meltStart) {
-            drawDot(point, Math.max(1.35, spacing * 0.245), "#FFFFFF");
+            drawDot(point, Math.max(1.7, spacing * 0.31), "#FFFFFF");
           } else {
             drawDigit(point, index, clamp((1 - progress) * 1.45));
           }
@@ -757,25 +768,24 @@ export default function DotMatrixBoard() {
       }
     };
 
-    const drawEnterText = (progress: number) => {
+    const drawEnterMorph = (progress: number) => {
       for (let index = 0; index < points.length; index++) {
         const point = points[index];
         if (point.y >= height - 64) continue;
         const revealRank = point.distance * 0.54 + point.noise * 0.12;
-        const digitAlpha = 0.72 * smoothstep(0, 0.12, progress)
+        const digitAlpha = 0.62 * smoothstep(0, 0.08, progress)
           * (1 - smoothstep(revealRank + 0.04, revealRank + 0.32, progress));
         drawDigit(point, index, digitAlpha);
-        if (glyphFlags[index]) {
-          const reveal = smoothstep(revealRank - 0.06, revealRank + 0.16, progress);
-          if (reveal > 0.01) drawDot(point, Math.max(1.35, spacing * 0.245), "#FFFFFF", reveal);
-        }
       }
     };
 
     const draw = (now: number) => {
+      frame = 0;
+      if (document.hidden) return;
       if (!reducedMotion) frame = window.requestAnimationFrame(draw);
       if (!width || !height || !baseCanvas) return;
-      if (now - lastFrame < 30 && !reducedMotion) return;
+      const frameInterval = width <= 640 ? 1000 / 24 : 1000 / 30;
+      if (now - lastFrame < frameInterval && !reducedMotion) return;
       lastFrame = now;
       drawTime = now;
       interactionRef.current.ripples = interactionRef.current.ripples.filter((ripple) => now - ripple.started < 1450);
@@ -834,6 +844,7 @@ export default function DotMatrixBoard() {
         drawExitText(phaseProgress);
       } else {
         drawStory(motionTime);
+        if (phase === "enter") drawEnterMorph(phaseProgress);
       }
 
       drawTicker(motionTime, reducedMotion);
@@ -851,7 +862,16 @@ export default function DotMatrixBoard() {
     };
 
     const scheduleStaticRedraw = () => {
-      if (reducedMotion) frame = window.requestAnimationFrame(draw);
+      if (reducedMotion && !document.hidden && !frame) frame = window.requestAnimationFrame(draw);
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        if (frame) window.cancelAnimationFrame(frame);
+        frame = 0;
+      } else if (!frame) {
+        frame = window.requestAnimationFrame(draw);
+      }
     };
 
     const handlePointerMove = (event: PointerEvent) => {
@@ -895,6 +915,7 @@ export default function DotMatrixBoard() {
       scheduleStaticRedraw();
     };
 
+    document.addEventListener("visibilitychange", handleVisibilityChange);
     canvas.addEventListener("pointermove", handlePointerMove);
     canvas.addEventListener("pointerenter", handlePointerMove);
     canvas.addEventListener("pointerdown", handlePointerDown);
@@ -908,6 +929,7 @@ export default function DotMatrixBoard() {
     frame = window.requestAnimationFrame(draw);
     return () => {
       observer.disconnect();
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.cancelAnimationFrame(frame);
       canvas.removeEventListener("pointermove", handlePointerMove);
       canvas.removeEventListener("pointerenter", handlePointerMove);
@@ -924,7 +946,7 @@ export default function DotMatrixBoard() {
       ref={canvasRef}
       className="dot-matrix-board"
       role="img"
-      aria-label={`${scene.title}. ${scene.tagline}. Dot-matrix advertisement, changing every ten seconds through a dissolving digit transition. Move a mouse or touch the panel to reveal a soft light; press to reveal animated geometric lines and a ripple.`}
+      aria-label={`${scene.title}. ${scene.tagline}. Dot-matrix advertisement, changing about every eight seconds through a wave-like digit dissolve. Move a mouse or touch the panel to reveal a soft light; press to reveal animated geometric lines and a ripple.`}
     >
       {scene.title} — {scene.tagline}
     </canvas>
