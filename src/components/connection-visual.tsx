@@ -4,8 +4,8 @@ export function ConnectionVisual() {
   return (
     <div className="relative flex items-center justify-center">
       {/* Semi-transparent glow card behind the visual */}
-      <div className="pointer-events-none absolute inset-0 rounded-3xl border border-white/10 bg-white/[0.04] shadow-[0_0_80px_-20px_rgba(99,102,241,0.45)] backdrop-blur-sm" />
-      <div className="pointer-events-none absolute left-1/2 top-1/2 h-[420px] w-[420px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(99,102,241,0.28),rgba(147,51,234,0.12)_55%,transparent_75%)] blur-3xl" />
+      <div className="pointer-events-none absolute inset-0 rounded-3xl border border-white/10 bg-white/[0.04] shadow-[0_0_80px_-20px_rgba(160,160,160,0.3)] backdrop-blur-sm" />
+      <div className="pointer-events-none absolute left-1/2 top-1/2 h-[420px] w-[420px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(180,180,180,0.2),rgba(110,110,110,0.1)_55%,transparent_75%)] blur-3xl" />
       <div className="relative w-full max-w-lg p-6">
         {/* Outer ring */}
         <div className="relative mx-auto aspect-square w-full max-w-md">
@@ -14,22 +14,22 @@ export function ConnectionVisual() {
           <div className="absolute inset-20 rounded-full border border-white/5" />
 
           {/* Center node */}
-          <div className="absolute left-1/2 top-1/2 flex h-24 w-24 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-3xl bg-gradient-to-br from-blue-600 to-indigo-600 shadow-lg shadow-blue-500/40">
+          <div className="absolute left-1/2 top-1/2 flex h-24 w-24 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-3xl bg-gradient-to-br from-neutral-800 to-neutral-600 shadow-lg shadow-black/40">
             <Network className="h-12 w-12 text-white" />
           </div>
 
           {/* Orbiting nodes */}
           <div className="absolute left-1/2 top-0 flex h-14 w-14 -translate-x-1/2 items-center justify-center rounded-2xl border border-white/10 bg-[#0a0a0f]/80 backdrop-blur">
-            <Zap className="h-7 w-7 text-sky-400" />
+            <Zap className="h-7 w-7 text-neutral-300" />
           </div>
           <div className="absolute bottom-0 left-1/2 flex h-14 w-14 -translate-x-1/2 items-center justify-center rounded-2xl border border-white/10 bg-[#0a0a0f]/80 backdrop-blur">
             <ShieldCheck className="h-7 w-7 text-emerald-400" />
           </div>
           <div className="absolute left-0 top-1/2 flex h-14 w-14 -translate-y-1/2 items-center justify-center rounded-2xl border border-white/10 bg-[#0a0a0f]/80 backdrop-blur">
-            <Network className="h-7 w-7 text-blue-400" />
+            <Network className="h-7 w-7 text-neutral-300" />
           </div>
           <div className="absolute right-0 top-1/2 flex h-14 w-14 -translate-y-1/2 items-center justify-center rounded-2xl border border-white/10 bg-[#0a0a0f]/80 backdrop-blur">
-            <ShieldCheck className="h-7 w-7 text-indigo-400" />
+            <ShieldCheck className="h-7 w-7 text-neutral-300" />
           </div>
 
           {/* Connecting lines */}
