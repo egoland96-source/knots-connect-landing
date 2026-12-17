@@ -54,9 +54,10 @@ a:focus-visible { outline: 2px solid #555; outline-offset: 4px; }
 .hero-intro p { width: 100%; max-width: none; margin: 0; color: var(--body); font-size: clamp(17px, 1.65vw, 21px); line-height: 1.62; }
 .hero-intro strong { color: var(--ink); font-weight: 650; }
 
-/* One canvas draws every board dot, scene glyph and ticker glyph. */
+/* One canvas carries crisp scene copy, the live dot texture and one restrained motif. */
 .hero-visual { position: relative; display: block; width: 100%; height: clamp(450px, 43vw, 570px); overflow: hidden; background: #080808; }
-.dot-matrix-board { display: block; width: 100%; height: 100%; touch-action: pan-y; cursor: crosshair; }
+.dot-matrix-board { display: block; width: 100%; height: 100%; touch-action: pan-y; cursor: pointer; }
+.dot-matrix-board:focus-visible { outline: 2px solid rgba(255,255,255,.88); outline-offset: -5px; }
 .site-footer { border-top: 1px solid var(--rule); background: var(--paper); }
 .site-footer__inner { display: flex; min-height: 58px; align-items: center; justify-content: center; padding-block: 12px; }
 .site-footer__inner > span { color: var(--muted); font-size: 10px; line-height: 1.5; text-align: center; }
