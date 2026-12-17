@@ -2,26 +2,24 @@
 
 ## Brand and content
 
-Knot.s is the parent technology company. Mowet and BendSwitch are portfolio brands, not interchangeable names for the company. Mowet is an in-development AI initiative focused on reasoning and deep research; its presentation is text-led, with no product image or external link. Preserve its guiding idea: “Think to thinking, to reasoning, research, unknown to known.” BendSwitch is the network/connectivity brand; its description may mention VPN, WireGuard-based connectivity and DPI-aware routing, but the company homepage is not a download page.
+Knot.s is the parent technology company. Mowet is its in-development reasoning-AI and deep-research initiative; BendSwitch is its modern network and connectivity brand. Keep the site's established English editorial tone. Do not present sample board copy as live telemetry.
 
-Keep the site's established English content. Existing VPN legal drafts and unsupported service-wide claims must not be presented as Knot.s company policy. Do not show the old VPN screenshot, installer or checksum.
+## Page and canvas
 
-## Navbar and scroll behavior
+The homepage remains concise: sticky Knot.s wordmark, full-width hero introduction, black dot-matrix panel and a single-line footer. Use one visible HTML canvas for the complete panel—grid, story visuals, copy, transition digits, interactive effects and ticker. Do not add HTML labels, video elements or MP4 requirements. Keep the monochrome palette, 5–7.5 CSS-pixel grid, DPR backing resolution, centered mobile layout and no horizontal overflow.
 
-The navbar is sticky. At the top of the page (`scrollY <= 50px`), its exact centered wordmark is “Knot.s”. When `scrollY > 50px`, animate “not” and “s” inward using opacity and max-width so the same centered wordmark becomes “K.”; compact the navbar height at the same time. Restore the full mark at the top.
+## Three-story advertisement cycle
 
-## Company palette and hero visual
+Cycle Mowet → BendSwitch → Knot.s. Each story gets a 10-second scene window, followed by the existing 0–9 digit dissolve and center-out reveal into the next story. Do not cut abruptly between ads.
 
-The Knot.s parent-company interface uses only black, white and neutral gray. The status-board text, including Mowet's research title, is pure white or light gray; do not use the Mowet blue accent inside the board. The BendSwitch scene and shared site components remain monochrome.
+- **Mowet — “Gürültüden Tek Bir Gerçeğe”:** Open with a field of scattered, moving dots and occasional random characters; show no copy at first. When the pointer/light enters, dots under it pause and align to reveal “Most answers are just noise.” Near the end of the scene, the points converge at center into one bright spark and reveal “Mowet. Built to reason, not just reply.”
+- **BendSwitch — “Kırılmayan Yol”:** Open with points flowing left-to-right but blocked and collecting at a central dark vertical gap. When the pointer reaches the obstruction, open a light bridge; let the stream bend gracefully around the barrier and continue to the right. Reveal “BendSwitch. When the path blocks, the network bends.”
+- **Knot.s — “İki Farklı Dünya, Tek Bir Bağ”:** Animate thought waves on the left and connection paths on the right. When the pointer reaches the center, bring both streams together to form the “K.” seal and reveal “Knot.s — Intelligence needs a path to travel.”
 
-Keep the hero intro as a full-width text block: the first sentence is bold and the continuation regular. Immediately below it, use a large, deep-black surface/pool with a subtle grayscale gradient light pool and fine dotted/grid texture. Do not add a perspective tunnel or fixed “Inside Knot.s” card.
+Do not show static brand copy before its story reveal. The stories and copy remain part of the single canvas.
 
-The homepage ends after the hero, black status pool and a single-line footer. Use one visible HTML canvas for the complete panel: the dot grid, all brand titles/taglines, motifs, ticker, spotlight, ripples and temporary geometry are drawn into that canvas. Do not add HTML text labels over the panel, a hidden `<video>` source or MP4 dependencies. Keep the grid 5–7.5 CSS pixels, scale its backing store with `devicePixelRatio`, and keep the output centered without mobile overflow.
+## Interaction and accessibility
 
-Cycle KNOT.S with “SYSTEMS FOR REASONING & CONNECTIVITY” and a softly breathing linked-node network; MOWET with “THINK TO THINKING — UNKNOWN TO KNOWN” and an outward thought/spark pulse; and BENDSWITCH with “ZERO-OVERHEAD OPEN NETWORK ROUTING” and fast left-to-right data-packet dots. Hold each complete advertisement for 10 seconds, then turn dots into random 0–9 digits that disperse before fading in a center-out reveal of the next scene. Do not cut between ads.
+Use pointer events for mouse, pen and touch. A soft white/silver spotlight follows the pointer; nearby points brighten and enlarge, then fade as the light recedes. The pointer also drives the story outcomes described above. Pointer-down/touch emits a gentle outward ripple that briefly displaces nearby dots and reveals the current scene's fine geometric lines. Preserve vertical page scrolling on touch.
 
-Use pointer events for mouse, pen and touch. Movement over the panel produces a soft white/silver spotlight that enlarges and brightens the dots underneath, then fades when the pointer leaves. Pointer-down/touch creates a gentle outward ripple that temporarily nudges dots and reveals fine clipped scene-specific geometry beneath the spotlight: connected nodes for Knot.s, radial lines for Mowet and routed grid paths for BendSwitch. Keep the interaction local to the pointer and temporary; preserve vertical page scrolling on touch.
-
-Along the pool's lower edge, draw a fine-rule-separated ticker inside the same canvas, moving left to right with concise technical notes: Reasoning AI Systems, Zero-Overhead Network Routing, Independent Research Lab, Open Connectivity Architecture. Under `prefers-reduced-motion: reduce`, stop transitions, ticker/motif movement and expanding ripple motion; retain a legible static scene and allow a stationary spotlight/pressed geometry response.
-
-Preserve keyboard focus, semantic text alternatives for the canvas, the skip link, and responsive layout without horizontal overflow at 320–430 px. Do not expose temporary random digits to screen readers; the canvas accessibility label identifies the current brand scene and tagline. The status notes are presentation copy only; do not imply actual backend telemetry.
+The fine-rule ticker stays inside the canvas. Under `prefers-reduced-motion: reduce`, stop the 10-second automatic scene cycle, decorative motion and ripple expansion; retain a legible static scene and allow stationary interaction feedback. Preserve keyboard focus, semantic canvas alternatives, the skip link, and overflow-free behavior at 320–430 px. Do not expose temporary random digits to screen readers; identify the current brand and narrative copy accessibly.
