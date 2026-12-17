@@ -47,6 +47,7 @@ const scenes: Scene[] = [
 const holdDuration = 5600;
 const exitDuration = 1050;
 const enterDuration = 1250;
+const pullEntryDuration = 1080;
 const ticker = "REASONING AI · DEEP RESEARCH · OPEN NETWORK ROUTING ·";
 
 function clamp(value: number, min = 0, max = 1) {
@@ -72,6 +73,11 @@ export default function DotMatrixBoard() {
   const [reducedMotion, setReducedMotion] = useState(
     () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches,
   );
+  const [entryOpen, setEntryOpen] = useState(
+    () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
+  const hasRevealedRef = useRef(entryOpen);
+  const entryStartedAtRef = useRef<number | null>(null);
 
   useEffect(() => {
     const query = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -79,6 +85,55 @@ export default function DotMatrixBoard() {
     query.addEventListener?.("change", update);
     return () => query.removeEventListener?.("change", update);
   }, []);
+
+  useEffect(() => {
+    let timer = 0;
+    let observer: IntersectionObserver | null = null;
+    let observedInitialIntersection = false;
+    let hasExitedViewport = false;
+
+    const revealOnce = () => {
+      if (hasRevealedRef.current) return;
+      hasRevealedRef.current = true;
+      entryStartedAtRef.current = performance.now();
+      if (timer) window.clearTimeout(timer);
+      setEntryOpen(true);
+    };
+
+    if (reducedMotion) {
+      revealOnce();
+      return;
+    }
+
+    const canvas = canvasRef.current;
+    timer = window.setTimeout(revealOnce, 1250);
+    const handleScroll = () => {
+      if (window.scrollY > 40) revealOnce();
+    };
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    if (window.scrollY > 40) revealOnce();
+
+    if (canvas && typeof IntersectionObserver !== "undefined") {
+      observer = new IntersectionObserver((entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        if (!observedInitialIntersection) {
+          observedInitialIntersection = true;
+          hasExitedViewport = !entry.isIntersecting;
+          return;
+        }
+        if (!entry.isIntersecting) hasExitedViewport = true;
+        else if (hasExitedViewport) revealOnce();
+      });
+      observer.observe(canvas);
+    }
+
+    return () => {
+      if (timer) window.clearTimeout(timer);
+      window.removeEventListener("scroll", handleScroll);
+      observer?.disconnect();
+    };
+  }, [reducedMotion]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -368,6 +423,22 @@ export default function DotMatrixBoard() {
       context.restore();
     };
 
+    const drawDoorEdge = (now: number) => {
+      const openedAt = entryStartedAtRef.current;
+      if (reducedMotion || openedAt === null) return;
+      const progress = clamp((now - openedAt) / pullEntryDuration);
+      if (progress >= 1) return;
+      const strength = 0.3 * Math.pow(1 - progress, 1.15);
+      const edgeGlow = context.createLinearGradient(width - 22, 0, width, 0);
+      edgeGlow.addColorStop(0, "rgba(255,255,255,0)");
+      edgeGlow.addColorStop(0.68, `rgba(255,255,255,${strength * 0.14})`);
+      edgeGlow.addColorStop(1, `rgba(255,255,255,${strength * 0.5})`);
+      context.fillStyle = edgeGlow;
+      context.fillRect(width - 22, 0, 22, height);
+      context.fillStyle = `rgba(255,255,255,${strength})`;
+      context.fillRect(width - 1.5, 0, 1.5, height);
+    };
+
     const drawScene = (scene: Scene, now: number, alpha: number, offsetX = 0) => {
       context.save();
       context.translate(offsetX, 0);
@@ -403,9 +474,14 @@ export default function DotMatrixBoard() {
       if (!reducedMotion && now - lastFrame < fpsInterval) return;
       lastFrame = now;
       pointerRef.current.ripples = pointerRef.current.ripples.filter((ripple) => now - ripple.started < 1000);
-      if (phaseStarted === 0) phaseStarted = now;
+      if (hasRevealedRef.current && entryStartedAtRef.current === null) entryStartedAtRef.current = now;
+      if (phaseStarted === 0 && hasRevealedRef.current) {
+        phaseStarted = (entryStartedAtRef.current ?? now) + (reducedMotion ? 0 : pullEntryDuration);
+      }
 
-      if (!reducedMotion && phase === "hold" && now - phaseStarted >= holdDuration) startTransition(1, now);
+      if (hasRevealedRef.current && !reducedMotion && phase === "hold" && now - phaseStarted >= holdDuration) {
+        startTransition(1, now);
+      }
       if (phase === "exit" && (reducedMotion || now - phaseStarted >= exitDuration)) {
         activeSceneRef.current = pendingScene;
         setActiveScene(pendingScene);
@@ -430,6 +506,7 @@ export default function DotMatrixBoard() {
       } else {
         drawScene(scenes[activeSceneRef.current], reducedMotion ? 0 : now, 1);
       }
+      if (hasRevealedRef.current) drawDoorEdge(now);
       drawTicker(reducedMotion ? 0 : now, 1);
     };
 
@@ -549,8 +626,18 @@ export default function DotMatrixBoard() {
       ref={canvasRef}
       className="dot-matrix-board"
       role="img"
-      tabIndex={0}
+      tabIndex={entryOpen ? 0 : -1}
+      aria-hidden={!entryOpen}
       aria-label={`${scene.title} ${scene.descriptor} ${scene.tagline} Interactive canvas: use arrow keys, click, or swipe to change scenes.`}
+      style={{
+        opacity: entryOpen ? 1 : 0,
+        transform: entryOpen ? "translateX(0%)" : "translateX(-100%)",
+        transition: reducedMotion
+          ? "none"
+          : `transform ${pullEntryDuration}ms cubic-bezier(0.22, 1, 0.36, 1), opacity ${pullEntryDuration}ms cubic-bezier(0.22, 1, 0.36, 1)`,
+        pointerEvents: entryOpen ? "auto" : "none",
+        willChange: entryOpen ? "auto" : "transform, opacity",
+      }}
     >
       {scene.title} {scene.descriptor} {scene.tagline}
     </canvas>
