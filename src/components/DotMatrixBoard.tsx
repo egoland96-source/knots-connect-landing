@@ -6,7 +6,6 @@ type Scene = {
   descriptor: string;
   mobileDescriptor: [string, string];
   tagline: string;
-  fragments: [string, string, string];
 };
 type Phase = "hold" | "exit" | "enter";
 type Point = { x: number; y: number; row: number; column: number; seed: number };
@@ -28,11 +27,6 @@ const scenes: Scene[] = [
     descriptor: "AI that finds signal in deep research.",
     mobileDescriptor: ["Finds signal", "in deep research."],
     tagline: "Built to reason, not just reply.",
-    fragments: [
-      "filter: noise -> signal",
-      "reasoning.step  [verified]",
-      "sources.scanned: 14  ·  match: high",
-    ],
   },
   {
     kind: "bendswitch",
@@ -40,11 +34,6 @@ const scenes: Scene[] = [
     descriptor: "Keeps data moving around network blocks.",
     mobileDescriptor: ["Routes around", "network blocks."],
     tagline: "When the path blocks, the network bends.",
-    fragments: [
-      "route.primary   [blocked]",
-      "fallback.bend   -> active",
-      "latency: stable · path: open",
-    ],
   },
   {
     kind: "knot",
@@ -52,11 +41,6 @@ const scenes: Scene[] = [
     descriptor: "Connects AI reasoning to open networks.",
     mobileDescriptor: ["Connects AI", "to open networks."],
     tagline: "Intelligence needs a path to travel.",
-    fragments: [
-      "agent.core      <-> net.edge",
-      "node.sync       [connected]",
-      "protocol: open  ·  state: ready",
-    ],
   },
 ];
 
@@ -77,21 +61,6 @@ function smoothstep(edge0: number, edge1: number, value: number) {
 function seedAt(index: number) {
   const value = Math.sin(index * 127.1 + 311.7) * 43758.5453;
   return value - Math.floor(value);
-}
-
-function traceRoundedRect(context: CanvasRenderingContext2D, x: number, y: number, width: number, height: number, radius: number) {
-  const r = Math.min(radius, width / 2, height / 2);
-  context.beginPath();
-  context.moveTo(x + r, y);
-  context.lineTo(x + width - r, y);
-  context.quadraticCurveTo(x + width, y, x + width, y + r);
-  context.lineTo(x + width, y + height - r);
-  context.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
-  context.lineTo(x + r, y + height);
-  context.quadraticCurveTo(x, y + height, x, y + height - r);
-  context.lineTo(x, y + r);
-  context.quadraticCurveTo(x, y, x + r, y);
-  context.closePath();
 }
 
 export default function DotMatrixBoard() {
@@ -207,9 +176,14 @@ export default function DotMatrixBoard() {
       return { x: offsetX, y: offsetY };
     };
 
-    const drawPointerEffects = (now: number, scene: Scene) => {
+    const getPointerVisibility = (now: number) => {
       const pointer = pointerRef.current;
-      const visibility = pointer.active ? 1 : clamp(1 - (now - pointer.lastMove) / 760);
+      return pointer.active ? 1 : clamp(1 - (now - pointer.lastMove) / 760);
+    };
+
+    const drawPointerEffects = (now: number) => {
+      const pointer = pointerRef.current;
+      const visibility = getPointerVisibility(now);
       if (visibility <= 0.01) return;
       if (!lightReady) {
         lightX = pointer.x;
@@ -223,10 +197,10 @@ export default function DotMatrixBoard() {
         lightY += (pointer.y - lightY) * 0.2;
       }
 
-      const radius = Math.min(230, Math.max(100, Math.max(width, height) * 0.26));
+      const radius = Math.min(220, Math.max(96, Math.max(width, height) * 0.25));
       const glow = context.createRadialGradient(lightX, lightY, 0, lightX, lightY, radius);
-      glow.addColorStop(0, `rgba(255,255,255,${0.105 * visibility})`);
-      glow.addColorStop(0.48, `rgba(255,255,255,${0.045 * visibility})`);
+      glow.addColorStop(0, `rgba(255,255,255,${0.085 * visibility})`);
+      glow.addColorStop(0.5, `rgba(255,255,255,${0.032 * visibility})`);
       glow.addColorStop(1, "rgba(255,255,255,0)");
       context.fillStyle = glow;
       context.fillRect(lightX - radius, lightY - radius, radius * 2, radius * 2);
@@ -237,66 +211,79 @@ export default function DotMatrixBoard() {
         if (distance > radius) continue;
         const strength = (1 - smoothstep(radius * 0.18, radius, distance)) * visibility;
         const nudge = rippleOffset(point.x, point.y, now);
-        drawDot(point.x + nudge.x, point.y + nudge.y, spacing * (0.12 + strength * 0.14), strength * 0.7);
+        drawDot(point.x + nudge.x, point.y + nudge.y, spacing * (0.12 + strength * 0.13), strength * 0.56);
       }
 
       if (!reducedMotion) {
         for (const ripple of pointer.ripples) {
           const progress = clamp((now - ripple.started) / 1000);
           if (progress >= 1) continue;
-          const ringRadius = 10 + progress * 116;
           context.beginPath();
-          context.arc(ripple.x, ripple.y, ringRadius, 0, Math.PI * 2);
-          context.strokeStyle = `rgba(255,255,255,${(1 - progress) * 0.22 * visibility})`;
+          context.arc(ripple.x, ripple.y, 10 + progress * 116, 0, Math.PI * 2);
+          context.strokeStyle = `rgba(255,255,255,${(1 - progress) * 0.18 * visibility})`;
           context.lineWidth = 1;
           context.stroke();
         }
       }
-
-      if (scene.kind === "mowet") {
-        const note = "Most answers are just noise.";
-        const noteX = clamp(lightX + 16, 8, width - 205);
-        const noteY = clamp(lightY + 24, 18, height - 28);
-        context.save();
-        context.font = "500 11px ui-monospace, SFMono-Regular, Menlo, monospace";
-        context.textAlign = "left";
-        context.textBaseline = "middle";
-        context.fillStyle = `rgba(255,255,255,${0.58 * visibility})`;
-        context.fillText(note, noteX, noteY, Math.min(198, width - 16));
-        context.restore();
-      }
     };
 
-    const drawFragments = (scene: Scene, now: number, alpha: number) => {
-      const cardWidth = Math.min(260, width - 32);
-      const cardHeight = 32;
-      const small = width <= 430;
-      const placements = [
-        { x: 18, y: height * 0.12, phase: 0.2 },
-        { x: width - cardWidth - 18, y: height * 0.29, phase: 2.1 },
-        { x: (width - cardWidth) / 2, y: height * 0.78, phase: 4.3 },
-      ];
+    const drawMowetFocusLine = (now: number, alpha: number) => {
+      const visibility = getPointerVisibility(now);
+      const focusX = lightReady ? lightX : pointerRef.current.x;
+      const focusY = height * 0.755;
+      const left = width * 0.16;
+      const right = width * 0.84;
+      const halfFocus = Math.max(30, width * 0.11);
       context.save();
       context.globalAlpha = alpha;
-      for (let index = 0; index < scene.fragments.length; index++) {
-        const card = placements[index];
-        const driftX = reducedMotion ? 0 : Math.sin(now * 0.00022 + card.phase) * (small ? 2 : 4.5);
-        const driftY = reducedMotion ? 0 : Math.cos(now * 0.00018 + card.phase) * 2.2;
-        const nudge = rippleOffset(card.x + cardWidth / 2, card.y + cardHeight / 2, now);
-        const x = clamp(card.x + driftX + nudge.x, 8, Math.max(8, width - cardWidth - 8));
-        const y = card.y + driftY + nudge.y;
-        traceRoundedRect(context, x, y, cardWidth, cardHeight, 5);
-        context.fillStyle = "rgba(14,14,14,0.78)";
-        context.fill();
-        context.strokeStyle = "rgba(255,255,255,0.14)";
-        context.lineWidth = 1;
-        context.stroke();
-        context.fillStyle = "rgba(255,255,255,0.76)";
-        context.font = `${small ? 9 : 10}px ui-monospace, SFMono-Regular, Menlo, monospace`;
-        context.textAlign = "left";
-        context.textBaseline = "middle";
-        context.fillText(scene.fragments[index], x + 11, y + cardHeight / 2, cardWidth - 22);
+      context.beginPath();
+      const steps = 40;
+      for (let step = 0; step <= steps; step++) {
+        const x = left + (right - left) * step / steps;
+        const distance = Math.abs(x - focusX);
+        const focus = pointerRef.current.active || now - pointerRef.current.lastMove < 760
+          ? Math.exp(-Math.pow(distance / halfFocus, 2)) * visibility
+          : 0;
+        const y = focusY - focus * 2.6;
+        if (step === 0) context.moveTo(x, y);
+        else context.lineTo(x, y);
       }
+      context.strokeStyle = "rgba(255,255,255,0.2)";
+      context.lineWidth = 1;
+      context.stroke();
+
+      if (visibility > 0.01 && (pointerRef.current.active || now - pointerRef.current.lastMove < 760)) {
+        const focus = context.createLinearGradient(focusX - halfFocus, 0, focusX + halfFocus, 0);
+        focus.addColorStop(0, "rgba(255,255,255,0)");
+        focus.addColorStop(0.5, `rgba(255,255,255,${0.44 * visibility})`);
+        focus.addColorStop(1, "rgba(255,255,255,0)");
+        context.beginPath();
+        context.moveTo(Math.max(left, focusX - halfFocus), focusY - 2.6);
+        context.lineTo(Math.min(right, focusX + halfFocus), focusY - 2.6);
+        context.strokeStyle = focus;
+        context.lineWidth = 1.2;
+        context.stroke();
+      }
+      context.restore();
+    };
+
+    const drawMowetNote = (now: number, alpha: number) => {
+      const pointer = pointerRef.current;
+      const visibility = getPointerVisibility(now);
+      if (!lightReady || visibility <= 0.01 || (!pointer.active && now - pointer.lastMove > 760)) return;
+      const note = "Most answers are just noise.";
+      const inCopyZone = lightY > height * 0.36 && lightY < height * 0.67;
+      const noteX = clamp(lightX + 14, 8, width - 202);
+      const noteY = inCopyZone
+        ? clamp(height * 0.69, 18, height - 34)
+        : clamp(lightY + 22, 18, height - 34);
+      context.save();
+      context.globalAlpha = alpha * visibility;
+      context.font = "500 11px ui-monospace, SFMono-Regular, Menlo, monospace";
+      context.textAlign = "left";
+      context.textBaseline = "middle";
+      context.fillStyle = "rgba(255,255,255,0.62)";
+      context.fillText(note, noteX, noteY, Math.min(194, width - 16));
       context.restore();
     };
 
@@ -331,7 +318,7 @@ export default function DotMatrixBoard() {
       context.save();
       context.globalAlpha = alpha;
       context.lineWidth = 1;
-      context.strokeStyle = "rgba(255,255,255,0.3)";
+      context.strokeStyle = "rgba(255,255,255,0.32)";
       context.beginPath();
       context.moveTo(width * 0.1, routeY);
       context.lineTo(centerX - gap / 2, routeY);
@@ -339,11 +326,6 @@ export default function DotMatrixBoard() {
       context.lineTo(width * 0.9, routeY);
       context.moveTo(centerX - gap / 2, routeY);
       context.quadraticCurveTo(centerX, bendY, centerX + gap / 2, routeY);
-      context.stroke();
-      context.strokeStyle = "rgba(255,255,255,0.12)";
-      context.beginPath();
-      context.moveTo(centerX, routeY - 27);
-      context.lineTo(centerX, routeY + 27);
       context.stroke();
       context.restore();
     };
@@ -354,47 +336,47 @@ export default function DotMatrixBoard() {
       context.save();
       context.globalAlpha = alpha;
       context.lineWidth = 1;
-      context.strokeStyle = "rgba(255,255,255,0.28)";
+      context.strokeStyle = "rgba(255,255,255,0.3)";
       context.beginPath();
-      context.moveTo(width * 0.12, centerY - 5);
-      context.bezierCurveTo(width * 0.3, centerY - 5, centerX - width * 0.08, centerY + 4, centerX, centerY);
+      context.moveTo(width * 0.12, centerY - 4);
+      context.bezierCurveTo(width * 0.31, centerY - 4, centerX - width * 0.08, centerY + 4, centerX, centerY);
       context.stroke();
       context.beginPath();
-      context.moveTo(width * 0.88, centerY + 5);
-      context.bezierCurveTo(width * 0.7, centerY + 5, centerX + width * 0.08, centerY - 4, centerX, centerY);
+      context.moveTo(width * 0.88, centerY + 4);
+      context.bezierCurveTo(width * 0.69, centerY + 4, centerX + width * 0.08, centerY - 4, centerX, centerY);
       context.stroke();
-      drawDot(centerX, centerY, spacing * 0.24, 0.55);
+      drawDot(centerX, centerY, spacing * 0.22, 0.58);
       context.restore();
     };
 
     const drawTicker = (now: number, alpha: number) => {
-      const baseline = height - 15;
+      const separatorY = height - 31;
       context.save();
       context.globalAlpha = alpha;
       context.strokeStyle = "rgba(255,255,255,0.10)";
       context.lineWidth = 1;
       context.beginPath();
-      context.moveTo(0, height - 31);
-      context.lineTo(width, height - 31);
+      context.moveTo(0, separatorY);
+      context.lineTo(width, separatorY);
       context.stroke();
       context.fillStyle = "rgba(255,255,255,0.28)";
       context.font = `${width <= 430 ? 9 : 10}px ui-monospace, SFMono-Regular, Menlo, monospace`;
       context.textAlign = "center";
       context.textBaseline = "middle";
       const drift = reducedMotion ? 0 : Math.sin(now * 0.0001) * 10;
-      context.fillText(ticker, width / 2 + drift, baseline, width - 24);
+      context.fillText(ticker, width / 2 + drift, height - 15, width - 24);
       context.restore();
     };
 
     const drawScene = (scene: Scene, now: number, alpha: number, offsetX = 0) => {
       context.save();
       context.translate(offsetX, 0);
+      if (scene.kind === "mowet") drawMowetFocusLine(now, alpha);
       if (scene.kind === "bendswitch") drawBendSwitchCue(alpha);
       if (scene.kind === "knot") drawKnotCue(alpha);
-      drawFragments(scene, now, alpha);
       drawSceneCopy(scene, alpha);
+      if (scene.kind === "mowet") drawMowetNote(now, alpha);
       context.restore();
-      if (alpha > 0.5) drawPointerEffects(now, scene);
     };
 
     const startTransition = (step: 1 | -1, now: number) => {
@@ -436,6 +418,7 @@ export default function DotMatrixBoard() {
       }
 
       context.drawImage(baseCanvas, 0, 0, width, height);
+      drawPointerEffects(now);
       if (phase === "exit" && !reducedMotion) {
         const progress = smoothstep(0, 1, (now - phaseStarted) / exitDuration);
         const outgoing = scenes[activeSceneRef.current];
@@ -488,7 +471,7 @@ export default function DotMatrixBoard() {
       try {
         canvas.setPointerCapture(event.pointerId);
       } catch {
-        // The gesture can still complete when pointer capture is unavailable.
+        // Pointer capture is optional; normal pointer-up handling remains available.
       }
       requestStaticRedraw();
     };
