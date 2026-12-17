@@ -1,16 +1,46 @@
 import { useEffect, useRef, useState } from "react";
 
-type Scene = { title: string; tagline: string };
+type Scene = {
+  title: string;
+  tagline: string;
+  mobileTagline: [string, string];
+  motif: "network" | "spark" | "packets";
+};
+type Phase = "hold" | "exit" | "enter";
+type Point = {
+  x: number;
+  y: number;
+  distance: number;
+  noise: number;
+  maskIndex: number;
+  row: number;
+  column: number;
+};
 
 const scenes: Scene[] = [
-  { title: "KNOT.S", tagline: "INDEPENDENT RESEARCH & NETWORK ARCHITECTURE" },
-  { title: "MOWET", tagline: "THINK TO THINKING — UNKNOWN TO KNOWN" },
-  { title: "BENDSWITCH", tagline: "ZERO-OVERHEAD OPEN CONNECTIVITY" },
+  { title: "KNOT.S", tagline: "SYSTEMS FOR REASONING & CONNECTIVITY", mobileTagline: ["SYSTEMS FOR REASONING", "& CONNECTIVITY"], motif: "network" },
+  { title: "MOWET", tagline: "THINK TO THINKING — UNKNOWN TO KNOWN", mobileTagline: ["THINK TO THINKING —", "UNKNOWN TO KNOWN"], motif: "spark" },
+  { title: "BENDSWITCH", tagline: "ZERO-OVERHEAD OPEN NETWORK ROUTING", mobileTagline: ["ZERO-OVERHEAD OPEN", "NETWORK ROUTING"], motif: "packets" },
 ];
 
 const tickerText = "IN THE WORKS   ·   REASONING AI SYSTEMS   ·   ZERO-OVERHEAD NETWORK ROUTING   ·   INDEPENDENT RESEARCH LAB   ·   OPEN CONNECTIVITY ARCHITECTURE   ·   ";
-const scrambleDuration = 560;
-const resolveDuration = 1320;
+const displayDuration = 10000;
+const exitDuration = 1350;
+const enterDuration = 1850;
+
+function clamp(value: number, min = 0, max = 1) {
+  return Math.max(min, Math.min(max, value));
+}
+
+function smoothstep(edge0: number, edge1: number, value: number) {
+  const t = clamp((value - edge0) / (edge1 - edge0));
+  return t * t * (3 - 2 * t);
+}
+
+function seededNoise(seed: number) {
+  const value = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
+  return value - Math.floor(value);
+}
 
 function makeTextMask(width: number, height: number, scene: Scene) {
   const mask = document.createElement("canvas");
@@ -19,44 +49,41 @@ function makeTextMask(width: number, height: number, scene: Scene) {
   const ctx = mask.getContext("2d", { willReadFrequently: true });
   if (!ctx) return null;
 
-  const titleSize = Math.min(82, Math.max(36, width * 0.09));
-  const taglineSize = Math.max(8, Math.min(14, (width - 40) / (scene.tagline.length * 0.64)));
+  const titleSize = Math.min(94, Math.max(38, width * 0.105));
+  const taglineLines = width <= 520 ? scene.mobileTagline : [scene.tagline];
+  const longestTaglineLine = Math.max(...taglineLines.map((line) => line.length));
+  const taglineSize = width <= 520
+    ? Math.min(17, Math.max(14, (width - 40) / (longestTaglineLine * 0.62 + 2)))
+    : Math.min(18, Math.max(13, (width - 36) / (scene.tagline.length * 0.62)));
   ctx.fillStyle = "#fff";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.font = `700 ${titleSize}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
-  ctx.fillText(scene.title, width / 2, height * 0.45, width - 36);
+  ctx.fillText(scene.title, width / 2, height * 0.45, width - 28);
   ctx.font = `600 ${taglineSize}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
-  ctx.letterSpacing = `${Math.min(1.4, taglineSize * 0.08)}px`;
-  ctx.fillText(scene.tagline, width / 2, height * 0.60, width - 32);
+  ctx.letterSpacing = `${Math.min(1.5, taglineSize * 0.08)}px`;
+  const taglineLineHeight = taglineSize * 1.45;
+  const taglineStartY = height * 0.60 - ((taglineLines.length - 1) * taglineLineHeight) / 2;
+  taglineLines.forEach((line, index) => {
+    ctx.fillText(line, width / 2, taglineStartY + index * taglineLineHeight, width - 24);
+  });
   return ctx.getImageData(0, 0, mask.width, mask.height).data;
 }
 
 export default function DotMatrixBoard() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const activeSceneRef = useRef(0);
-  const transitionStartedRef = useRef<number | null>(null);
   const [activeScene, setActiveScene] = useState(0);
-  const [reducedMotion, setReducedMotion] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(
+    () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
 
   useEffect(() => {
     const query = window.matchMedia("(prefers-reduced-motion: reduce)");
     const update = () => setReducedMotion(query.matches);
-    update();
     query.addEventListener?.("change", update);
     return () => query.removeEventListener?.("change", update);
   }, []);
-
-  useEffect(() => {
-    if (reducedMotion) return;
-    const timer = window.setInterval(() => {
-      const next = (activeSceneRef.current + 1) % scenes.length;
-      activeSceneRef.current = next;
-      transitionStartedRef.current = performance.now();
-      setActiveScene(next);
-    }, 10000);
-    return () => window.clearInterval(timer);
-  }, [reducedMotion]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -67,17 +94,61 @@ export default function DotMatrixBoard() {
     let width = 0;
     let height = 0;
     let dpr = 1;
-    let spacing = 10;
-    let points: Array<{ x: number; y: number; distance: number; maskIndex: number }> = [];
-    let mask: Uint8ClampedArray | null = null;
-    let digits: string[] = [];
-    let lastDigitRefresh = 0;
-    let frame = 0;
-    let lastFrame = 0;
+    let spacing = 7;
+    let columns = 0;
+    let points: Point[] = [];
+    let rows: number[][] = [];
+    let packetPoints: Array<{ index: number; lane: number }> = [];
+    let glyphIndices: number[] = [];
+    let glyphFlags = new Uint8Array(0);
+    let digits = new Uint8Array(0);
+    let digitSprites: HTMLCanvasElement[] = [];
+    let baseCanvas: HTMLCanvasElement | null = null;
+    let baseContext: CanvasRenderingContext2D | null = null;
     let tickerMaskCanvas: HTMLCanvasElement | null = null;
-    let tickerMaskContext: CanvasRenderingContext2D | null = null;
     let tickerMaskData: Uint8ClampedArray | null = null;
     let tickerWidth = 1;
+    let lastDigitRefresh = 0;
+    let lastFrame = 0;
+    let frame = 0;
+    let phase: Phase = "hold";
+    let phaseStarted = 0;
+    let pendingScene = 1;
+
+    const buildGlyphMap = (sceneIndex: number) => {
+      const mask = makeTextMask(width, height, scenes[sceneIndex]);
+      glyphIndices = [];
+      glyphFlags = new Uint8Array(points.length);
+      if (!mask) return;
+      for (let index = 0; index < points.length; index++) {
+        const point = points[index];
+        const alphaIndex = point.maskIndex * 4 + 3;
+        if (mask[alphaIndex] > 90 && point.y < height - 82) {
+          glyphIndices.push(index);
+          glyphFlags[index] = 1;
+        }
+      }
+    };
+
+    const buildDigitSprites = () => {
+      const spriteSize = spacing * 1.28;
+      const fontSize = Math.max(5, spacing * 0.9);
+      digitSprites = Array.from({ length: 10 }, (_, digit) => {
+        const sprite = document.createElement("canvas");
+        sprite.width = Math.ceil(spriteSize * dpr);
+        sprite.height = Math.ceil(spriteSize * dpr);
+        const spriteContext = sprite.getContext("2d");
+        if (spriteContext) {
+          spriteContext.setTransform(dpr, 0, 0, dpr, 0, 0);
+          spriteContext.fillStyle = "#f4f4f4";
+          spriteContext.font = `600 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+          spriteContext.textAlign = "center";
+          spriteContext.textBaseline = "middle";
+          spriteContext.fillText(String(digit), spriteSize / 2, spriteSize / 2);
+        }
+        return sprite;
+      });
+    };
 
     const rebuild = () => {
       const rect = surface.getBoundingClientRect();
@@ -90,113 +161,306 @@ export default function DotMatrixBoard() {
       canvas.style.width = `${width}px`;
       canvas.style.height = `${height}px`;
       context.setTransform(dpr, 0, 0, dpr, 0, 0);
-      spacing = Math.max(8, Math.min(12, width / 48));
+      spacing = Math.max(5, Math.min(7.5, width / 62));
 
+      points = [];
+      rows = [];
+      columns = 0;
       const centerX = width / 2;
       const centerY = height * 0.47;
       const radius = Math.hypot(width / 2, height / 2);
-      points = [];
-      for (let y = spacing / 2; y < height; y += spacing) {
-        for (let x = spacing / 2; x < width; x += spacing) {
+      for (let y = spacing / 2, rowIndex = 0; y < height; y += spacing, rowIndex++) {
+        const row: number[] = [];
+        for (let x = spacing / 2, columnIndex = 0; x < width; x += spacing, columnIndex++) {
+          const index = points.length;
           const dx = x - centerX;
           const dy = y - centerY;
+          row.push(index);
           points.push({
             x,
             y,
             distance: radius ? Math.hypot(dx, dy) / radius : 0,
+            noise: seededNoise(index + rowIndex * 31),
             maskIndex: Math.floor(y) * Math.ceil(width) + Math.floor(x),
+            row: rowIndex,
+            column: columnIndex,
           });
         }
+        columns = Math.max(columns, row.length);
+        rows.push(row);
       }
-      mask = makeTextMask(width, height, scenes[activeSceneRef.current]);
-      digits = points.map(() => "0");
+
+      digits = new Uint8Array(points.length);
+      for (let index = 0; index < digits.length; index++) digits[index] = Math.floor(Math.random() * 10);
+      buildDigitSprites();
+      buildGlyphMap(activeSceneRef.current);
+
+      baseCanvas = document.createElement("canvas");
+      baseCanvas.width = Math.round(width * dpr);
+      baseCanvas.height = Math.round(height * dpr);
+      baseContext = baseCanvas.getContext("2d", { alpha: false });
+      if (baseContext) {
+        baseContext.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const glow = baseContext.createRadialGradient(width / 2, height * 0.43, 0, width / 2, height * 0.43, Math.max(width, height) * 0.72);
+        glow.addColorStop(0, "#202020");
+        glow.addColorStop(0.48, "#101010");
+        glow.addColorStop(1, "#070707");
+        baseContext.fillStyle = glow;
+        baseContext.fillRect(0, 0, width, height);
+        for (const point of points) {
+          baseContext.beginPath();
+          baseContext.arc(point.x, point.y, Math.max(0.9, spacing * 0.105), 0, Math.PI * 2);
+          baseContext.fillStyle = `rgba(220,220,220,${0.2 + (1 - point.distance) * 0.16})`;
+          baseContext.fill();
+        }
+      }
+
+      const lanePositions = [0.16, 0.29, 0.42, 0.62, 0.75, 0.87].map((fraction) => height * fraction);
+      packetPoints = [];
+      points.forEach((point, index) => {
+        let nearestLane = 0;
+        let nearestDistance = Number.POSITIVE_INFINITY;
+        lanePositions.forEach((laneY, lane) => {
+          const distance = Math.abs(point.y - laneY);
+          if (distance < nearestDistance) {
+            nearestDistance = distance;
+            nearestLane = lane;
+          }
+        });
+        if (nearestDistance <= spacing * 0.72) packetPoints.push({ index, lane: nearestLane });
+      });
+
       tickerMaskCanvas = document.createElement("canvas");
-      tickerMaskContext = tickerMaskCanvas.getContext("2d");
-      if (tickerMaskContext) {
-        tickerMaskContext.font = "600 14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
-        tickerWidth = Math.ceil(tickerMaskContext.measureText(tickerText).width + 36);
+      const measureContext = tickerMaskCanvas.getContext("2d");
+      if (measureContext) {
+        measureContext.font = "600 14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+        tickerWidth = Math.ceil(measureContext.measureText(tickerText).width + 36);
         tickerMaskCanvas.width = tickerWidth;
         tickerMaskCanvas.height = 32;
-        tickerMaskContext = tickerMaskCanvas.getContext("2d");
-        if (tickerMaskContext) {
-          tickerMaskContext.font = "600 14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
-          tickerMaskContext.textBaseline = "middle";
-          tickerMaskContext.fillStyle = "#fff";
-          tickerMaskContext.fillText(tickerText, 8, 16);
-          tickerMaskData = tickerMaskContext.getImageData(0, 0, tickerMaskCanvas.width, tickerMaskCanvas.height).data;
+        const tickerContext = tickerMaskCanvas.getContext("2d");
+        if (tickerContext) {
+          tickerContext.font = "600 14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+          tickerContext.textBaseline = "middle";
+          tickerContext.fillStyle = "#fff";
+          tickerContext.fillText(tickerText, 8, 16);
+          tickerMaskData = tickerContext.getImageData(0, 0, tickerMaskCanvas.width, tickerMaskCanvas.height).data;
         }
       }
     };
 
-    const isTextPixel = (data: Uint8ClampedArray | null, index: number) => Boolean(data && data[index * 4 + 3] > 90);
+    const drawDot = (point: Point, radius: number, color: string, alpha = 1) => {
+      context.globalAlpha = alpha;
+      context.fillStyle = color;
+      context.beginPath();
+      context.arc(point.x, point.y, radius, 0, Math.PI * 2);
+      context.fill();
+      context.globalAlpha = 1;
+    };
+
+    const drawDigit = (point: Point, index: number, alpha: number) => {
+      if (alpha <= 0.025 || digitSprites.length === 0) return;
+      const sprite = digitSprites[digits[index]];
+      const spriteSize = spacing * 1.28;
+      context.globalAlpha = alpha;
+      context.drawImage(sprite, point.x - spriteSize / 2, point.y - spriteSize / 2, spriteSize, spriteSize);
+      context.globalAlpha = 1;
+    };
+
+    const drawNetworkMotif = (time: number, opacity: number) => {
+      if (opacity <= 0.01) return;
+      const centerX = width / 2;
+      const titleY = height * 0.45;
+      const breath = 0.5 + 0.5 * Math.sin(time * 0.0022);
+      context.beginPath();
+      for (let rowIndex = 0; rowIndex < rows.length; rowIndex++) {
+        const row = rows[rowIndex];
+        for (let columnIndex = 0; columnIndex < row.length; columnIndex++) {
+          const index = row[columnIndex];
+          const point = points[index];
+          const dx = Math.abs(point.x - centerX);
+          const dy = Math.abs(point.y - titleY);
+          if (dx < width * 0.18 || dx > width * 0.43 || dy > height * 0.2) continue;
+          const pulse = 0.5 + 0.5 * Math.sin(time * 0.003 + point.x * 0.018 + point.y * 0.025);
+          if (pulse < 0.55) continue;
+          const right = row[columnIndex + 1];
+          if (right !== undefined) {
+            context.moveTo(point.x, point.y);
+            context.lineTo(points[right].x, points[right].y);
+          }
+          const below = rows[rowIndex + 1]?.[columnIndex];
+          if (below !== undefined && pulse > 0.76) {
+            context.moveTo(point.x, point.y);
+            context.lineTo(points[below].x, points[below].y);
+          }
+        }
+      }
+      context.strokeStyle = `rgba(255,255,255,${(0.08 + breath * 0.12) * opacity})`;
+      context.lineWidth = 0.75;
+      context.stroke();
+    };
+
+    const drawSparkMotif = (time: number, opacity: number) => {
+      if (opacity <= 0.01) return;
+      const originX = width / 2;
+      const originY = height * 0.285;
+      const maxRadius = Math.min(width * 0.38, height * 0.24);
+      const cycle = Math.max(60, maxRadius);
+      const firstRadius = ((time * 0.075) % cycle);
+      const secondRadius = (firstRadius + cycle * 0.5) % cycle;
+      for (const point of points) {
+        if (point.y > height * 0.45 || Math.abs(point.x - originX) > width * 0.4) continue;
+        const distance = Math.hypot(point.x - originX, point.y - originY);
+        const firstWave = Math.max(0, 1 - Math.abs(distance - firstRadius) / Math.max(5, spacing * 1.5));
+        const secondWave = Math.max(0, 1 - Math.abs(distance - secondRadius) / Math.max(5, spacing * 1.15)) * 0.62;
+        const pulse = Math.max(firstWave, secondWave);
+        if (pulse > 0.05) drawDot(point, Math.max(1.1, spacing * 0.19), "#fff", pulse * opacity * 0.82);
+      }
+      drawDot({ x: originX, y: originY } as Point, Math.max(2, spacing * 0.36), "#fff", opacity * 0.92);
+    };
+
+    const drawPacketMotif = (time: number, opacity: number) => {
+      if (opacity <= 0.01) return;
+      const laneCount = 6;
+      const trailLength = Math.max(44, width * 0.12);
+      const speed = Math.max(0.42, width * 0.0012);
+      for (const packet of packetPoints) {
+        const point = points[packet.index];
+        const headX = ((time * speed + packet.lane * (width / laneCount)) % (width + trailLength * 2)) - trailLength;
+        const behindHead = headX - point.x;
+        if (behindHead < -spacing || behindHead > trailLength) continue;
+        const trail = clamp(1 - Math.max(0, behindHead) / trailLength);
+        const headGlow = Math.max(0, 1 - Math.abs(behindHead) / (spacing * 1.8));
+        const strength = Math.max(trail * 0.45, headGlow);
+        drawDot(point, Math.max(1.1, spacing * (0.16 + strength * 0.11)), "#fff", strength * opacity * 0.9);
+      }
+    };
+
+    const drawTicker = (time: number, staticMode: boolean) => {
+      if (!tickerMaskData) return;
+      const tickerY = height - 42;
+      const offset = staticMode ? 0 : (time * 0.035) % tickerWidth;
+      const tickerTop = tickerY - 16;
+      for (const point of points) {
+        const maskY = Math.floor(point.y - tickerTop);
+        if (maskY < 0 || maskY >= 32) continue;
+        const maskX = ((point.x - offset) % tickerWidth + tickerWidth) % tickerWidth;
+        const alphaIndex = (maskY * tickerWidth + Math.floor(maskX)) * 4 + 3;
+        if (tickerMaskData[alphaIndex] > 90) {
+          drawDot(point, Math.max(1.15, spacing * 0.19), "#f5f5f5", 0.94);
+        }
+      }
+      context.strokeStyle = "rgba(255,255,255,0.26)";
+      context.lineWidth = 1;
+      context.beginPath();
+      context.moveTo(0, tickerY - 24);
+      context.lineTo(width, tickerY - 24);
+      context.stroke();
+    };
+
+    const drawHoldText = () => {
+      for (const index of glyphIndices) {
+        const point = points[index];
+        drawDot(point, Math.max(1.35, spacing * 0.245), "#FFFFFF");
+      }
+    };
+
+    const drawExitText = (progress: number) => {
+      for (let index = 0; index < points.length; index++) {
+        const point = points[index];
+        if (point.y >= height - 64) continue;
+        if (glyphFlags[index]) {
+          const meltStart = point.noise * 0.42;
+          if (progress <= meltStart) {
+            drawDot(point, Math.max(1.35, spacing * 0.245), "#FFFFFF");
+          } else {
+            drawDigit(point, index, clamp((1 - progress) * 1.45));
+          }
+        } else {
+          const spreadThreshold = 0.12 + point.distance * 0.38 + point.noise * 0.26;
+          if (progress > spreadThreshold) {
+            const waveOpacity = smoothstep(spreadThreshold, spreadThreshold + 0.18, progress);
+            drawDigit(point, index, waveOpacity * (1 - progress) * 1.8);
+          }
+        }
+      }
+    };
+
+    const drawEnterText = (progress: number) => {
+      for (let index = 0; index < points.length; index++) {
+        const point = points[index];
+        if (point.y >= height - 64) continue;
+        const revealRank = point.distance * 0.54 + point.noise * 0.12;
+        const digitAlpha = 0.72 * smoothstep(0, 0.12, progress)
+          * (1 - smoothstep(revealRank + 0.04, revealRank + 0.32, progress));
+        drawDigit(point, index, digitAlpha);
+        if (glyphFlags[index]) {
+          const reveal = smoothstep(revealRank - 0.06, revealRank + 0.16, progress);
+          if (reveal > 0.01) drawDot(point, Math.max(1.35, spacing * 0.245), "#FFFFFF", reveal);
+        }
+      }
+    };
 
     const draw = (now: number) => {
-      frame = window.requestAnimationFrame(draw);
-      if (now - lastFrame < 30 || !width || !height) return;
+      if (!reducedMotion) frame = window.requestAnimationFrame(draw);
+      if (!width || !height || !baseCanvas) return;
+      if (now - lastFrame < 30 && !reducedMotion) return;
       lastFrame = now;
 
-      const elapsed = transitionStartedRef.current === null ? Number.POSITIVE_INFINITY : now - transitionStartedRef.current;
-      const inStorm = !reducedMotion && elapsed < scrambleDuration;
-      const inResolve = !reducedMotion && elapsed >= scrambleDuration && elapsed < scrambleDuration + resolveDuration;
-      if (transitionStartedRef.current !== null && elapsed >= scrambleDuration + resolveDuration) {
-        transitionStartedRef.current = null;
+      if (reducedMotion) {
+        phase = "hold";
+        phaseStarted = now;
+      } else if (phaseStarted === 0) {
+        phaseStarted = now;
+      } else if (phase === "hold" && now - phaseStarted >= displayDuration) {
+        phase = "exit";
+        phaseStarted = now;
+        pendingScene = (activeSceneRef.current + 1) % scenes.length;
       }
-      if (inStorm && now - lastDigitRefresh > 55) {
-        digits = points.map(() => String(Math.floor(Math.random() * 10)));
+
+      let phaseProgress = 0;
+      if (!reducedMotion && phase === "exit") {
+        phaseProgress = clamp((now - phaseStarted) / exitDuration);
+        if (phaseProgress >= 1) {
+          phase = "enter";
+          phaseStarted = now;
+          activeSceneRef.current = pendingScene;
+          buildGlyphMap(activeSceneRef.current);
+          setActiveScene(activeSceneRef.current);
+          phaseProgress = 0;
+        }
+      } else if (!reducedMotion && phase === "enter") {
+        phaseProgress = clamp((now - phaseStarted) / enterDuration);
+        if (phaseProgress >= 1) {
+          phase = "hold";
+          phaseStarted = now;
+          phaseProgress = 0;
+        }
+      }
+
+      if (phase === "exit" && now - lastDigitRefresh > 78) {
+        for (let index = 0; index < digits.length; index++) digits[index] = Math.floor(Math.random() * 10);
+        lastDigitRefresh = now;
+      } else if (phase === "enter" && now - lastDigitRefresh > 78) {
+        for (let index = 0; index < digits.length; index++) digits[index] = Math.floor(Math.random() * 10);
         lastDigitRefresh = now;
       }
 
-      const glow = context.createRadialGradient(width / 2, height * 0.43, 0, width / 2, height * 0.43, Math.max(width, height) * 0.72);
-      glow.addColorStop(0, "#202020");
-      glow.addColorStop(0.48, "#101010");
-      glow.addColorStop(1, "#070707");
-      context.fillStyle = glow;
-      context.fillRect(0, 0, width, height);
+      context.drawImage(baseCanvas, 0, 0, width, height);
+      const active = scenes[activeSceneRef.current];
+      const motionTime = reducedMotion ? 0 : now;
+      let motifOpacity = reducedMotion || phase === "hold" ? 1 : 0;
+      if (phase === "exit") motifOpacity = 1 - phaseProgress;
+      if (phase === "enter") motifOpacity = smoothstep(0.05, 0.82, phaseProgress);
 
-      const resolveProgress = inResolve ? Math.max(0, Math.min(1, (elapsed - scrambleDuration) / resolveDuration)) : 0;
-      const revealRadius = Math.SQRT2 * (1 - resolveProgress);
-      const tickerY = height - 42;
-      const tickerOffset = reducedMotion ? 0 : (now * 0.035) % tickerWidth;
-      const tickerRowTop = tickerY - 16;
+      if (active.motif === "network") drawNetworkMotif(motionTime, motifOpacity);
+      if (active.motif === "spark") drawSparkMotif(motionTime, motifOpacity);
+      if (active.motif === "packets") drawPacketMotif(motionTime, motifOpacity);
 
-      for (let index = 0; index < points.length; index++) {
-        const point = points[index];
-        const tickerMaskX = ((point.x + tickerOffset) % tickerWidth + tickerWidth) % tickerWidth;
-        const tickerMaskY = Math.floor(point.y - tickerRowTop);
-        const tickerMaskIndex = (tickerMaskY * tickerWidth + Math.floor(tickerMaskX)) * 4 + 3;
-        const tickerAlpha = tickerMaskY >= 0 && tickerMaskY < 32 && tickerMaskData
-          ? tickerMaskData[tickerMaskIndex]
-          : 0;
-        const tickerPixel = tickerAlpha > 90;
-        const targetPixel = isTextPixel(mask, point.maskIndex);
-        const resolved = !inResolve || point.distance >= revealRadius;
+      if (reducedMotion || phase === "hold") drawHoldText();
+      else if (phase === "exit") drawExitText(phaseProgress);
+      else drawEnterText(phaseProgress);
 
-        if (inStorm || (inResolve && !resolved)) {
-          context.font = `${Math.max(7, spacing * 0.82)}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
-          context.textAlign = "center";
-          context.textBaseline = "middle";
-          context.fillStyle = inStorm ? `rgba(238,238,238,${0.48 + Math.random() * 0.42})` : `rgba(238,238,238,${0.42 + (index % 4) * 0.08})`;
-          context.fillText(digits[index], point.x, point.y);
-          continue;
-        }
-
-        const scenePixel = targetPixel && resolved && point.y < tickerY - 14;
-        const dotRadius = scenePixel ? Math.max(1.25, spacing * 0.16) : tickerPixel ? Math.max(1, spacing * 0.12) : Math.max(0.85, spacing * 0.095);
-        context.beginPath();
-        context.arc(point.x, point.y, dotRadius, 0, Math.PI * 2);
-        if (scenePixel) context.fillStyle = "#FFFFFF";
-        else if (tickerPixel) context.fillStyle = "rgba(235,235,235,0.9)";
-        else context.fillStyle = `rgba(220,220,220,${0.16 + (1 - point.distance) * 0.13})`;
-        context.fill();
-      }
-
-      const tickerYLine = height - 66;
-      context.strokeStyle = "rgba(255,255,255,0.22)";
-      context.lineWidth = 1;
-      context.beginPath();
-      context.moveTo(0, tickerYLine);
-      context.lineTo(width, tickerYLine);
-      context.stroke();
+      drawTicker(motionTime, reducedMotion);
     };
 
     rebuild();
@@ -207,7 +471,7 @@ export default function DotMatrixBoard() {
       observer.disconnect();
       window.cancelAnimationFrame(frame);
     };
-  }, [activeScene, reducedMotion]);
+  }, [reducedMotion]);
 
   const scene = scenes[activeScene];
   return (
@@ -215,7 +479,7 @@ export default function DotMatrixBoard() {
       ref={canvasRef}
       className="dot-matrix-board"
       role="img"
-      aria-label={`${scene.title}. ${scene.tagline}. Dot-matrix editorial scene. Changes every ten seconds.`}
+      aria-label={`${scene.title}. ${scene.tagline}. Dot-matrix scene. Each advertisement remains on screen for ten seconds before a dissolving digit transition.`}
     >
       {scene.title} — {scene.tagline}
     </canvas>
