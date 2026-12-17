@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import DotMatrixBoard from "../components/DotMatrixBoard";
+import DotMatrixBoard from "@/components/DotMatrixBoard";
 
 function Wordmark() {
   return (
@@ -47,7 +47,7 @@ export default function Home() {
               <p><strong>Knot.s is an independent technology company.</strong> We develop Mowet for reasoning AI and deep research, and BendSwitch for open network and connectivity architecture.</p>
             </div>
           </div>
-          <section className="hero-visual" aria-label="Knot.s dot-matrix brand and research display">
+          <section className="hero-visual" aria-label="Interactive dot-matrix advertising canvas for Knot.s, Mowet and BendSwitch">
             <DotMatrixBoard />
           </section>
         </section>

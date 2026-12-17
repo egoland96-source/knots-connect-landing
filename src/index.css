@@ -56,7 +56,7 @@ a:focus-visible { outline: 2px solid #555; outline-offset: 4px; }
 
 /* One canvas draws every board dot, scene glyph and ticker glyph. */
 .hero-visual { position: relative; display: block; width: 100%; height: clamp(450px, 43vw, 570px); overflow: hidden; background: #080808; }
-.dot-matrix-board { display: block; width: 100%; height: 100%; }
+.dot-matrix-board { display: block; width: 100%; height: 100%; touch-action: pan-y; cursor: crosshair; }
 .site-footer { border-top: 1px solid var(--rule); background: var(--paper); }
 .site-footer__inner { display: flex; min-height: 58px; align-items: center; justify-content: center; padding-block: 12px; }
 .site-footer__inner > span { color: var(--muted); font-size: 10px; line-height: 1.5; text-align: center; }

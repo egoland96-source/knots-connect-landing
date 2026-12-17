@@ -16,6 +16,15 @@ type Point = {
   row: number;
   column: number;
 };
+type Ripple = { x: number; y: number; started: number };
+type PointerInteraction = {
+  x: number;
+  y: number;
+  active: boolean;
+  pressing: boolean;
+  lastMove: number;
+  ripples: Ripple[];
+};
 
 const scenes: Scene[] = [
   { title: "KNOT.S", tagline: "SYSTEMS FOR REASONING & CONNECTIVITY", mobileTagline: ["SYSTEMS FOR REASONING", "& CONNECTIVITY"], motif: "network" },
@@ -73,6 +82,7 @@ function makeTextMask(width: number, height: number, scene: Scene) {
 export default function DotMatrixBoard() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const activeSceneRef = useRef(0);
+  const interactionRef = useRef<PointerInteraction>({ x: 0, y: 0, active: false, pressing: false, lastMove: 0, ripples: [] });
   const [activeScene, setActiveScene] = useState(0);
   const [reducedMotion, setReducedMotion] = useState(
     () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches,
@@ -110,6 +120,10 @@ export default function DotMatrixBoard() {
     let tickerWidth = 1;
     let lastDigitRefresh = 0;
     let lastFrame = 0;
+    let drawTime = 0;
+    let lightX = 0;
+    let lightY = 0;
+    let lightInitialized = false;
     let frame = 0;
     let phase: Phase = "hold";
     let phaseStarted = 0;
@@ -248,11 +262,34 @@ export default function DotMatrixBoard() {
       }
     };
 
+    const getRippleOffset = (point: Pick<Point, "x" | "y">) => {
+      if (reducedMotion) return { x: 0, y: 0 };
+      let offsetX = 0;
+      let offsetY = 0;
+      for (const ripple of interactionRef.current.ripples) {
+        const age = (drawTime - ripple.started) / 1250;
+        if (age < 0 || age >= 1) continue;
+        const dx = point.x - ripple.x;
+        const dy = point.y - ripple.y;
+        const distance = Math.hypot(dx, dy);
+        const waveRadius = age * Math.max(width, height) * 0.43;
+        const thickness = Math.max(9, spacing * 2.4);
+        const band = Math.max(0, 1 - Math.abs(distance - waveRadius) / thickness);
+        const push = band * (1 - age) * 5.5;
+        if (distance > 0.01) {
+          offsetX += dx / distance * push;
+          offsetY += dy / distance * push;
+        }
+      }
+      return { x: offsetX, y: offsetY };
+    };
+
     const drawDot = (point: Point, radius: number, color: string, alpha = 1) => {
+      const offset = getRippleOffset(point);
       context.globalAlpha = alpha;
       context.fillStyle = color;
       context.beginPath();
-      context.arc(point.x, point.y, radius, 0, Math.PI * 2);
+      context.arc(point.x + offset.x, point.y + offset.y, radius, 0, Math.PI * 2);
       context.fill();
       context.globalAlpha = 1;
     };
@@ -261,8 +298,9 @@ export default function DotMatrixBoard() {
       if (alpha <= 0.025 || digitSprites.length === 0) return;
       const sprite = digitSprites[digits[index]];
       const spriteSize = spacing * 1.28;
+      const offset = getRippleOffset(point);
       context.globalAlpha = alpha;
-      context.drawImage(sprite, point.x - spriteSize / 2, point.y - spriteSize / 2, spriteSize, spriteSize);
+      context.drawImage(sprite, point.x + offset.x - spriteSize / 2, point.y + offset.y - spriteSize / 2, spriteSize, spriteSize);
       context.globalAlpha = 1;
     };
 
@@ -357,6 +395,156 @@ export default function DotMatrixBoard() {
       context.stroke();
     };
 
+    const pointerVisibility = (now: number) => {
+      const pointer = interactionRef.current;
+      if (pointer.active) return 1;
+      return clamp(1 - (now - pointer.lastMove) / 850);
+    };
+
+    const drawInteractionGeometry = (now: number) => {
+      const pointer = interactionRef.current;
+      let rippleStrength = 0;
+      for (const ripple of pointer.ripples) {
+        const age = clamp((now - ripple.started) / 1450);
+        rippleStrength = Math.max(rippleStrength, 1 - age);
+      }
+      const reveal = reducedMotion
+        ? (pointer.pressing ? 0.72 : 0)
+        : Math.max(pointer.pressing ? 0.88 : 0, rippleStrength * 0.78) * pointerVisibility(now);
+      if (reveal <= 0.02) return;
+
+      const centerX = lightInitialized ? lightX : pointer.x;
+      const centerY = lightInitialized ? lightY : pointer.y;
+      const radius = Math.min(250, Math.max(105, Math.max(width, height) * 0.29));
+      context.save();
+      context.beginPath();
+      context.arc(centerX, centerY, radius, 0, Math.PI * 2);
+      context.clip();
+      context.lineWidth = 0.8;
+      context.strokeStyle = `rgba(238,242,248,${0.12 + reveal * 0.43})`;
+      context.fillStyle = `rgba(245,247,250,${0.28 + reveal * 0.42})`;
+
+      if (scenes[activeSceneRef.current].motif === "network") {
+        context.beginPath();
+        for (let rowIndex = 0; rowIndex < rows.length; rowIndex++) {
+          const row = rows[rowIndex];
+          for (let columnIndex = 0; columnIndex < row.length; columnIndex++) {
+            const point = points[row[columnIndex]];
+            if (Math.hypot(point.x - centerX, point.y - centerY) > radius) continue;
+            if ((rowIndex + columnIndex) % 2 === 0 && row[columnIndex + 1] !== undefined) {
+              context.moveTo(point.x, point.y);
+              context.lineTo(points[row[columnIndex + 1]].x, points[row[columnIndex + 1]].y);
+            }
+            const below = rows[rowIndex + 1]?.[columnIndex];
+            if (below !== undefined && (rowIndex + columnIndex) % 3 === 0) {
+              context.moveTo(point.x, point.y);
+              context.lineTo(points[below].x, points[below].y);
+            }
+          }
+        }
+        context.stroke();
+        for (let index = 0; index < points.length; index += 9) {
+          const point = points[index];
+          if (Math.hypot(point.x - centerX, point.y - centerY) > radius) continue;
+          context.beginPath();
+          context.arc(point.x, point.y, 1.2, 0, Math.PI * 2);
+          context.fill();
+        }
+      } else if (scenes[activeSceneRef.current].motif === "spark") {
+        const pulse = reducedMotion ? 0 : Math.sin(now * 0.002) * 0.025;
+        context.beginPath();
+        for (let ring = 1; ring <= 4; ring++) {
+          const ringRadius = radius * (ring / 4 + pulse);
+          context.moveTo(centerX + ringRadius, centerY);
+          context.arc(centerX, centerY, ringRadius, 0, Math.PI * 2);
+        }
+        context.stroke();
+        context.beginPath();
+        for (let ray = 0; ray < 24; ray++) {
+          const angle = ray * Math.PI / 12;
+          const inner = radius * (0.14 + (ray % 3) * 0.035);
+          context.moveTo(centerX + Math.cos(angle) * inner, centerY + Math.sin(angle) * inner);
+          context.lineTo(centerX + Math.cos(angle) * radius, centerY + Math.sin(angle) * radius);
+        }
+        context.stroke();
+      } else {
+        const step = spacing * 4;
+        context.beginPath();
+        for (let offset = -radius; offset <= radius; offset += step) {
+          const y = centerY + offset;
+          const x = centerX + offset;
+          context.moveTo(centerX - radius, y);
+          context.lineTo(centerX + radius, y);
+          context.moveTo(x, centerY - radius);
+          context.lineTo(x, centerY + radius);
+          context.moveTo(centerX - radius, y + step * 0.48);
+          context.lineTo(centerX - radius * 0.28, y + step * 0.48);
+          context.lineTo(centerX, y);
+          context.lineTo(centerX + radius, y);
+        }
+        context.stroke();
+        for (let x = centerX - radius; x <= centerX + radius; x += step) {
+          for (let y = centerY - radius; y <= centerY + radius; y += step) {
+            if (Math.hypot(x - centerX, y - centerY) > radius) continue;
+            context.beginPath();
+            context.arc(x, y, 1.35, 0, Math.PI * 2);
+            context.fill();
+          }
+        }
+      }
+      context.restore();
+    };
+
+    const drawSpotlight = (now: number) => {
+      const pointer = interactionRef.current;
+      const visibility = pointerVisibility(now);
+      if (visibility <= 0.01) return;
+      if (!lightInitialized) {
+        lightX = pointer.x;
+        lightY = pointer.y;
+        lightInitialized = true;
+      } else if (reducedMotion) {
+        lightX = pointer.x;
+        lightY = pointer.y;
+      } else {
+        lightX += (pointer.x - lightX) * 0.24;
+        lightY += (pointer.y - lightY) * 0.24;
+      }
+
+      const radius = Math.min(285, Math.max(120, Math.max(width, height) * 0.34));
+      const glow = context.createRadialGradient(lightX, lightY, 0, lightX, lightY, radius);
+      glow.addColorStop(0, `rgba(245,248,255,${0.15 * visibility})`);
+      glow.addColorStop(0.32, `rgba(225,230,240,${0.085 * visibility})`);
+      glow.addColorStop(0.72, `rgba(205,212,224,${0.025 * visibility})`);
+      glow.addColorStop(1, "rgba(200,208,220,0)");
+      context.fillStyle = glow;
+      context.fillRect(lightX - radius, lightY - radius, radius * 2, radius * 2);
+
+      for (const point of points) {
+        const distance = Math.hypot(point.x - lightX, point.y - lightY);
+        if (distance > radius) continue;
+        const strength = (1 - smoothstep(radius * 0.18, radius, distance)) * visibility;
+        if (strength < 0.025) continue;
+        const dotRadius = Math.max(1.1, spacing * (0.12 + strength * 0.19));
+        drawDot(point, dotRadius, "#FFFFFF", strength * 0.88);
+      }
+    };
+
+    const drawRippleRings = (now: number) => {
+      if (reducedMotion) return;
+      const ripples = interactionRef.current.ripples;
+      for (const ripple of ripples) {
+        const age = (now - ripple.started) / 1450;
+        if (age < 0 || age >= 1) continue;
+        const radius = 8 + age * Math.max(width, height) * 0.45;
+        context.beginPath();
+        context.arc(ripple.x, ripple.y, radius, 0, Math.PI * 2);
+        context.strokeStyle = `rgba(245,248,255,${(1 - age) * 0.38})`;
+        context.lineWidth = 0.8 + (1 - age) * 0.75;
+        context.stroke();
+      }
+    };
+
     const drawHoldText = () => {
       for (const index of glyphIndices) {
         const point = points[index];
@@ -405,6 +593,8 @@ export default function DotMatrixBoard() {
       if (!width || !height || !baseCanvas) return;
       if (now - lastFrame < 30 && !reducedMotion) return;
       lastFrame = now;
+      drawTime = now;
+      interactionRef.current.ripples = interactionRef.current.ripples.filter((ripple) => now - ripple.started < 1450);
 
       if (reducedMotion) {
         phase = "hold";
@@ -461,7 +651,70 @@ export default function DotMatrixBoard() {
       else drawEnterText(phaseProgress);
 
       drawTicker(motionTime, reducedMotion);
+      drawInteractionGeometry(now);
+      drawSpotlight(now);
+      drawRippleRings(now);
     };
+
+    const readPointer = (event: PointerEvent) => {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: clamp(event.clientX - rect.left, 0, rect.width),
+        y: clamp(event.clientY - rect.top, 0, rect.height),
+      };
+    };
+
+    const scheduleStaticRedraw = () => {
+      if (reducedMotion) frame = window.requestAnimationFrame(draw);
+    };
+
+    const handlePointerMove = (event: PointerEvent) => {
+      const position = readPointer(event);
+      const pointer = interactionRef.current;
+      pointer.x = position.x;
+      pointer.y = position.y;
+      pointer.active = true;
+      pointer.lastMove = performance.now();
+      scheduleStaticRedraw();
+    };
+
+    const handlePointerDown = (event: PointerEvent) => {
+      handlePointerMove(event);
+      const position = readPointer(event);
+      const pointer = interactionRef.current;
+      pointer.pressing = true;
+      pointer.ripples.push({ ...position, started: performance.now() });
+      if (pointer.ripples.length > 4) pointer.ripples.shift();
+      try {
+        canvas.setPointerCapture(event.pointerId);
+      } catch {
+        // Pointer capture is optional; touch and mouse still work without it.
+      }
+      scheduleStaticRedraw();
+    };
+
+    const handlePointerUp = (event: PointerEvent) => {
+      const pointer = interactionRef.current;
+      pointer.pressing = false;
+      pointer.lastMove = performance.now();
+      if (event.pointerType === "touch") pointer.active = false;
+      scheduleStaticRedraw();
+    };
+
+    const handlePointerLeave = () => {
+      const pointer = interactionRef.current;
+      pointer.active = false;
+      pointer.pressing = false;
+      pointer.lastMove = performance.now();
+      scheduleStaticRedraw();
+    };
+
+    canvas.addEventListener("pointermove", handlePointerMove);
+    canvas.addEventListener("pointerenter", handlePointerMove);
+    canvas.addEventListener("pointerdown", handlePointerDown);
+    canvas.addEventListener("pointerup", handlePointerUp);
+    canvas.addEventListener("pointercancel", handlePointerLeave);
+    canvas.addEventListener("pointerleave", handlePointerLeave);
 
     rebuild();
     const observer = new ResizeObserver(rebuild);
@@ -470,6 +723,12 @@ export default function DotMatrixBoard() {
     return () => {
       observer.disconnect();
       window.cancelAnimationFrame(frame);
+      canvas.removeEventListener("pointermove", handlePointerMove);
+      canvas.removeEventListener("pointerenter", handlePointerMove);
+      canvas.removeEventListener("pointerdown", handlePointerDown);
+      canvas.removeEventListener("pointerup", handlePointerUp);
+      canvas.removeEventListener("pointercancel", handlePointerLeave);
+      canvas.removeEventListener("pointerleave", handlePointerLeave);
     };
   }, [reducedMotion]);
 
@@ -479,7 +738,7 @@ export default function DotMatrixBoard() {
       ref={canvasRef}
       className="dot-matrix-board"
       role="img"
-      aria-label={`${scene.title}. ${scene.tagline}. Dot-matrix scene. Each advertisement remains on screen for ten seconds before a dissolving digit transition.`}
+      aria-label={`${scene.title}. ${scene.tagline}. Dot-matrix advertisement, changing every ten seconds through a dissolving digit transition. Move a mouse or touch the panel to reveal a soft light; press to reveal animated geometric lines and a ripple.`}
     >
       {scene.title} — {scene.tagline}
     </canvas>
